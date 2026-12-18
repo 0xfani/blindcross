@@ -142,21 +142,6 @@ contract BlindCrossSessionTest is TestFhevm {
         return size;
     }
 
-    // External wrappers so denied decryptions surface as catchable reverts
-    // (same pattern as the phase-1 spike ACL tests).
-    function _tryDecryptPublicBucket(uint256 sid, uint8 tick) public returns (uint64) {
-        (euint64[] memory buy, ) = session.getBuckets(sid);
-        return decryptPublic(buy[tick]);
-    }
-
-    function _tryDecryptOrderSizePublic(uint256 sid, uint256 orderId) public returns (uint64) {
-        return decryptPublic(_orderSize(sid, orderId));
-    }
-
-    function _tryDecryptBalancePublic(address token, address u) public returns (uint64) {
-        return decryptPublic(ConfidentialAssetToken(token).confidentialBalanceOf(u));
-    }
-
     // ---------------------------------------------------- openSession params
 
     function test_openSession_storesPublicParams() public {
