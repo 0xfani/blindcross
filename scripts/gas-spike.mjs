@@ -15,10 +15,12 @@ const NUM_ORDERS = Math.min(Number(process.argv[2] || 8), 16);
 
 // --- config / secrets -------------------------------------------------------
 let pk = process.env.PRIVATE_KEY;
-if (!pk && existsSync(".env")) {
-  const env = readFileSync(".env", "utf8");
-  const m = env.match(/^\s*PRIVATE_KEY\s*=\s*["']?([^"'\r\n#]+)/m);
-  if (m) pk = m[1].trim();
+for (const f of [".env", "../.env"]) {
+  if (!pk && existsSync(f)) {
+    const env = readFileSync(f, "utf8");
+    const m = env.match(/^\s*PRIVATE_KEY\s*=\s*["']?([^"'\r\n#]+)/m);
+    if (m) pk = m[1].trim();
+  }
 }
 if (!pk) throw new Error("PRIVATE_KEY missing (put it in app/.env — gitignored; never paste in chat)");
 
