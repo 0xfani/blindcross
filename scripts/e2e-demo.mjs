@@ -176,15 +176,31 @@ console.log("\n---- funding 6 ephemeral makers ----");
 for (const m of makers) await tracked(`fund maker ${m.address}`, deployer.sendTransaction({ to: m.address, value: ethers.parseEther("0.003") }));
 
 for (const m of makers) {
-  // cash leg: public-mint USDCMock -> approve -> wrap into cUSDCMock
+  // cash leg: public-mint USDCMock, then SHIELD into confidential cUSDCMock.
+  // NOTE: raw cUSDCMock.wrap(address,uint256) does NOT mint a confidential
+  // balance (verified on-chain 18 Des: confidentialBalanceOf stays 0x0 even
+  // for the holder). WrappedToken.shield() orchestrates the correct ERC-165
+  // path (approveAndWrap here, ERC-1363 not supported) and DOES mint it
+  // (verified: non-zero handle). This was the E2E CLEARING-MISMATCH root cause.
   await tracked(`mint USDC ${m.address}`, usdc.mint(m.address, 50_000_000n));
-  const usdcM = usdc.connect(m.wallet);
-  await tracked(`approve USDC ${m.address}`, usdcM.approve(CUSDC_MOCK, ethers.MaxUint256));
-  const cusdcM = cusdc.connect(m.wallet);
-  await tracked(`wrap -> cUSDC ${m.address}`, cusdcM.wrap(USDC_MOCK, 50_000_000n));
+  const sdkM = sdkFor(m.wallet);
+  const wrapped = sdkM.createWrappedToken(CUSDC_MOCK);
+  const shieldRes = await wrapped.shield(50_000_000n);
+  const shieldTx = shieldRes.txHash ?? shieldRes.hash;
+  if (!shieldTx) throw new Error("shield: SDK returned no txHash");
+  // The SDK can return before the tx is mined; a raw getTransactionReceipt
+  // races and yields null -> false "shield REVERTED". waitForTransaction
+  // blocks until mined. (The wrap really succeeds on-chain: status=1 +
+  // confidentialBalanceOf non-zero, verified 18 Des maker 0x31575F06.)
+  const shieldRc = await provider.waitForTransaction(shieldTx);
+  if (!shieldRc || shieldRc.status !== 1) throw new Error(`shield REVERTED: ${shieldTx}`);
+  rows.push({ label: `shield -> cUSDC ${m.address}`, fn: "shield", tx: shieldTx, gasUsed: shieldRc.gasUsed?.toString(), status: shieldRc.status, from: m.address });
+  console.log(`  ✓ shield -> cUSDC ${m.address}  gas=${shieldRc.gasUsed}  tx=${shieldTx}`);
   // operator approvals: session may pull BOTH tokens (contract requires both)
+  const cusdcM = cusdc.connect(m.wallet);
   await tracked(`setOperator ACME ${m.address}`, acme.connect(m.wallet).setOperator(sessionAddr, 2n ** 48n - 1n));
   await tracked(`setOperator cUSDC ${m.address}`, cusdcM.setOperator(sessionAddr, 2n ** 48n - 1n));
+  sdkM.terminate?.();
 }
 // asset leg: sellers need ACME escrow (minted by deployer = ACME owner)
 const sellers = [1, 3, 5];
@@ -230,7 +246,7 @@ const report = {
   ],
   transactions: rows,
 };
-writeFileSync("e2e-report.json", JSON.stringify(report, null, 2));
+writeFileSync("e2e-report.json", JSON.stringify(report, (k, v) => typeof v === "bigint" ? v.toString() : v, 2));
 
 const totalGas = rows.reduce((a, r) => a + BigInt(r.gasUsed || 0), 0n);
 console.log("\n================ SUMMARY ================");
@@ -238,3 +254,6 @@ console.log(`txs: ${rows.length} | total gas: ${totalGas} | report: e2e-report.j
 for (const s of report.sessions)
   console.log(`${s.label}: sid=${s.sid} t*=${s.contractClearing.tStar} price=${s.contractClearing.price} vol=${s.contractClearing.volume} ✓`);
 console.log("E2E OK");
+// Force exit: the ethers provider keeps an open polling timer, so the event
+// loop never drains on its own and the process would hang after "E2E OK".
+process.exit(0);
