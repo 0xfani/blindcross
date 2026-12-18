@@ -1,0 +1,65 @@
+{
+  "chain": "bsc-testnet-97",
+  "measuredAt": "2026-12-18T11:05:06.023Z",
+  "spikeAddress": "0x8beabbb507c5067b29b157d7782491acae094e30",
+  "numTicks": 8,
+  "orders": 8,
+  "rows": [
+    {
+      "fn": "submitOrder[B t0] size=100",
+      "gas": "348821",
+      "status": 1,
+      "tx": "0xfaa0687bce6af1376f3446dfe1b6963513ebedf9f693fc7064694b89e14e3637"
+    },
+    {
+      "fn": "submitOrder[S t1] size=50",
+      "gas": "331747",
+      "status": 1,
+      "tx": "0x1e7d11a2e94a0381e1d5098eda2fd6558e4cf2b251bf35d680fda1323569668b"
+    },
+    {
+      "fn": "submitOrder[B t2] size=80",
+      "gas": "331757",
+      "status": 1,
+      "tx": "0xacd331bc3db35e71f0ad706a1300dcfd45289de7a457e89373442c42063562fe"
+    },
+    {
+      "fn": "submitOrder[S t3] size=20",
+      "gas": "331759",
+      "status": 1,
+      "tx": "0xc81e17b5297d4360cf0f578bcf2a6993bf1dfbfc14f6728bb89fee85b01148f7"
+    },
+    {
+      "fn": "submitOrder[B t4] size=150",
+      "gas": "331757",
+      "status": 1,
+      "tx": "0xc960f559c5848da9693d938f598053312e82eebfd6088f58828f3530a053879b"
+    },
+    {
+      "fn": "submitOrder[S t5] size=75",
+      "gas": "331759",
+      "status": 1,
+      "tx": "0xa31ff03a38d6a3b12381a645fa3da1bdf7a40d8f58bd2cd56b5f8202a47ec52c"
+    },
+    {
+      "fn": "submitOrder[B t6] size=200",
+      "gas": "331745",
+      "status": 1,
+      "tx": "0x683506527dc0de94a5b36c3a7f00123abcf9640bfe18b52d3e5ab997f93437ac"
+    },
+    {
+      "fn": "submitOrder[S t7] size=60",
+      "gas": "331723",
+      "status": 1,
+      "tx": "0x8d4e7d2ed46027e50480770e51be81007a91ff79f159ecb6fc6de97bacd06205"
+    },
+    {
+      "fn": "closeSession",
+      "gas": "527997",
+      "status": 1,
+      "tx": "0x1174b4ccdaafb217150a5121763b43ad916148e2f0ce4cd3dcb5c324fa56ce3d"
+    }
+  ],
+  "avgSubmitOrderGas": "333883",
+  "closeSessionGas": "527997"
+}

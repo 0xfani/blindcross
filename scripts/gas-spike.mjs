@@ -57,7 +57,7 @@ const gasRows = [];
 
 for (let i = 0; i < NUM_ORDERS; i++) {
   const side = i % 2 === 0 ? 0 : 1; // 0=Buy 1=Sell
-  const tick = i % numTicks;
+  const tick = i % Number(numTicks);
   const size = sizes[i];
 
   const enc = await sdk.encrypt({
