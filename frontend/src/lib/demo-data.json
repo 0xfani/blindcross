@@ -1,0 +1,522 @@
+{
+ "source": "e2e-report.json (settlement run #5) + live RPC reads — REAL on-chain data, do not fabricate",
+ "e2eRunAt": "2026-12-18T13:46:02.103Z",
+ "deployer": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+ "contracts": {
+  "session": "0x13d43886bd06b54178945347e1f3292addb173cb",
+  "acme": "0x9b328332f48d097d09009125648c470d515aad74",
+  "cusdcMock": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "usdcMock": "0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc"
+ },
+ "market": {
+  "numTicks": 8,
+  "minPrice": "1000000",
+  "priceStep": "100000"
+ },
+ "phaseNames": [
+  "Open",
+  "Closed",
+  "Cleared",
+  "Settled"
+ ],
+ "makers": [
+  "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+  "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+  "0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+  "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+  "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+  "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5"
+ ],
+ "sessions": [
+  {
+   "sid": 3,
+   "label": "SESSION 1",
+   "orders": [
+    {
+     "isBuy": true,
+     "tick": 5,
+     "lots": 10,
+     "maker": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+     "tx": "0x500b2c48a73d5b321ef2a43bf1a7d7c56b289eebf359a86f0db886198f7e206e",
+     "gasUsed": "4391372",
+     "blockNumber": 149202854,
+     "timestamp": 1797601080,
+     "from": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5"
+    },
+    {
+     "isBuy": false,
+     "tick": 4,
+     "lots": 8,
+     "maker": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+     "tx": "0x4f166063ac5956de366b86ab04c7cbf09ff1cfe09e44c58c4a6e562cbb319560",
+     "gasUsed": "3962124",
+     "blockNumber": 149202889,
+     "timestamp": 1797601096,
+     "from": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176"
+    },
+    {
+     "isBuy": true,
+     "tick": 3,
+     "lots": 6,
+     "maker": "0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+     "tx": "0x613ffefbc878f2efcee1d0bbcd68a881684c5b5423b7ff2c1a619a2e49f314c1",
+     "gasUsed": "3994520",
+     "blockNumber": 149202923,
+     "timestamp": 1797601111,
+     "from": "0x70785e01253FCFa0e93947BE66B8952BAE58c304"
+    },
+    {
+     "isBuy": false,
+     "tick": 6,
+     "lots": 12,
+     "maker": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+     "tx": "0x5dfc3527d89e79ff9cd6414a446af6caf18cf6fc5b334e4da0e9a1ac2d15bec2",
+     "gasUsed": "3962108",
+     "blockNumber": 149202956,
+     "timestamp": 1797601126,
+     "from": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201"
+    },
+    {
+     "isBuy": true,
+     "tick": 6,
+     "lots": 4,
+     "maker": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+     "tx": "0x8edf8619531fbb5f307db8f2683ee152c0e96d8d79bc5a50c9f6d199a0fd5f5c",
+     "gasUsed": "3994520",
+     "blockNumber": 149202990,
+     "timestamp": 1797601141,
+     "from": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e"
+    },
+    {
+     "isBuy": false,
+     "tick": 2,
+     "lots": 10,
+     "maker": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5",
+     "tx": "0xf620f38d1587528f48efff0d780bce51ff008b65798719e03178d818d5c3d933",
+     "gasUsed": "3962112",
+     "blockNumber": 149203025,
+     "timestamp": 1797601157,
+     "from": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5"
+    }
+   ],
+   "claims": [
+    {
+     "orderIndex": 0,
+     "isBuy": true,
+     "tick": 5,
+     "lots": 10,
+     "maker": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+     "tx": "0xf746ae723f3985c8eadac1dd10fe085eacd0c4e629a80defe346c8085481afa3",
+     "gasUsed": "1366448",
+     "blockNumber": 149203293,
+     "timestamp": 1797601277,
+     "from": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5"
+    },
+    {
+     "orderIndex": 1,
+     "isBuy": false,
+     "tick": 4,
+     "lots": 8,
+     "maker": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+     "tx": "0xddb67cdd82a28e7eb3e76dbe3c8e6e3a19d342270e3f5ed2059b1ae21a722928",
+     "gasUsed": "1366460",
+     "blockNumber": 149203303,
+     "timestamp": 1797601282,
+     "from": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176"
+    },
+    {
+     "orderIndex": 2,
+     "isBuy": true,
+     "tick": 3,
+     "lots": 6,
+     "maker": "0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+     "tx": "0x498967093735bf50f3ecd8f21616d46b4f58c2d217cfb9f90f18aca5cdb8cb19",
+     "gasUsed": "1366460",
+     "blockNumber": 149203315,
+     "timestamp": 1797601287,
+     "from": "0x70785e01253FCFa0e93947BE66B8952BAE58c304"
+    },
+    {
+     "orderIndex": 3,
+     "isBuy": false,
+     "tick": 6,
+     "lots": 12,
+     "maker": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+     "tx": "0xe308acf337a8df2a1c4074d45a5e955e6342fb1b8c94fcaea024695ed4d1efe9",
+     "gasUsed": "1366460",
+     "blockNumber": 149203326,
+     "timestamp": 1797601292,
+     "from": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201"
+    },
+    {
+     "orderIndex": 4,
+     "isBuy": true,
+     "tick": 6,
+     "lots": 4,
+     "maker": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+     "tx": "0x8b0705a169bd6be205e3b3e255bcb4698be643379727ae172a2ffa473f1e2f34",
+     "gasUsed": "1366460",
+     "blockNumber": 149203336,
+     "timestamp": 1797601297,
+     "from": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e"
+    },
+    {
+     "orderIndex": 5,
+     "isBuy": false,
+     "tick": 2,
+     "lots": 10,
+     "maker": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5",
+     "tx": "0x6520349f00f205da132f74412cf8df2cc66424ddc4d7e2e8a3623b688a7c2cec",
+     "gasUsed": "1369482",
+     "blockNumber": 149203347,
+     "timestamp": 1797601302,
+     "from": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5"
+    }
+   ],
+   "life": {
+    "openSession": {
+     "tx": "0xe42da66d11296c7a033fd5edc928a4e647f7e61a83fa89eff4ac79289854ae8c",
+     "from": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+     "gasUsed": "120515",
+     "blockNumber": 149202815,
+     "timestamp": 1797601062
+    },
+    "closeSession": {
+     "tx": "0x5e328e9fff942aa62709ded08e5362df099696f55f95a94947022c2ffd4e1c58",
+     "from": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+     "gasUsed": "598309",
+     "blockNumber": 149203261,
+     "timestamp": 1797601263
+    },
+    "finalizeClearing": {
+     "tx": "0x6d80be431e9f99ef1fe97af25fcaccefd76caaec86ca68cc077cefb74f2778ae",
+     "from": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+     "gasUsed": "499652",
+     "blockNumber": 149203281,
+     "timestamp": 1797601272
+    },
+    "sweepResidual": {
+     "tx": "0x8a4792afb2a1d32f644e5d1ee9a18ab966c5ed86e222a701d747659364985b64",
+     "from": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+     "gasUsed": "669509",
+     "blockNumber": 149203358,
+     "timestamp": 1797601307
+    }
+   },
+   "expectedClearing": {
+    "tStar": 5,
+    "bpsBuy": "10000",
+    "bpsSell": "7777",
+    "volume": "14",
+    "B": "14",
+    "S": "18",
+    "price": "1500000"
+   },
+   "contractClearing": {
+    "tStar": 5,
+    "price": "1500000",
+    "bpsBuy": "10000",
+    "bpsSell": "7777",
+    "volume": "14"
+   },
+   "chainInfo": [
+    "3",
+    "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+    "0x9b328332F48d097D09009125648C470D515AAd74",
+    "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "8",
+    "1000000",
+    "100000",
+    "1797601242",
+    "5",
+    "1500000",
+    "10000",
+    "7777",
+    "14",
+    "6"
+   ]
+  },
+  {
+   "sid": 4,
+   "label": "SESSION 2",
+   "orders": [
+    {
+     "isBuy": true,
+     "tick": 4,
+     "lots": 12,
+     "maker": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+     "tx": "0x3850fd7b33a16985bed89594d58ac742255a3874aa32ce6ba354f97a97016ffe",
+     "gasUsed": "4358952",
+     "blockNumber": 149203402,
+     "timestamp": 1797601327,
+     "from": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5"
+    },
+    {
+     "isBuy": false,
+     "tick": 3,
+     "lots": 10,
+     "maker": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+     "tx": "0xeaaee6242881b90bd2173ba34487cb307fc5fb5fbe705af4a93629fe70993701",
+     "gasUsed": "3962124",
+     "blockNumber": 149203435,
+     "timestamp": 1797601341,
+     "from": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176"
+    },
+    {
+     "isBuy": true,
+     "tick": 6,
+     "lots": 8,
+     "maker": "0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+     "tx": "0x62d7a95fcc622bc8fff7064900e868a71a55288d1bfd76909e0ee58e4614db6e",
+     "gasUsed": "3962124",
+     "blockNumber": 149203467,
+     "timestamp": 1797601356,
+     "from": "0x70785e01253FCFa0e93947BE66B8952BAE58c304"
+    },
+    {
+     "isBuy": false,
+     "tick": 5,
+     "lots": 6,
+     "maker": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+     "tx": "0x56b9c3ee607578799862078b26d2949762e9a411143b4a75631b9e13db3e8e42",
+     "gasUsed": "3962088",
+     "blockNumber": 149203500,
+     "timestamp": 1797601371,
+     "from": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201"
+    },
+    {
+     "isBuy": true,
+     "tick": 2,
+     "lots": 15,
+     "maker": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+     "tx": "0xcd16975dcfc9fa0f1e76e89476b824ba050b8b6c8aa8face281518fa655e2d52",
+     "gasUsed": "3962112",
+     "blockNumber": 149203532,
+     "timestamp": 1797601385,
+     "from": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e"
+    },
+    {
+     "isBuy": false,
+     "tick": 7,
+     "lots": 4,
+     "maker": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5",
+     "tx": "0xbd492a57de189b15e5eb3158683e5e79de4e41fc62053d4a561616b3f3d662b6",
+     "gasUsed": "3962088",
+     "blockNumber": 149203565,
+     "timestamp": 1797601400,
+     "from": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5"
+    }
+   ],
+   "claims": [
+    {
+     "orderIndex": 0,
+     "isBuy": true,
+     "tick": 4,
+     "lots": 12,
+     "maker": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+     "tx": "0x8b168721b7371645d1c098cc5f69899274319ec4043743c920fb8fcd0654922c",
+     "gasUsed": "1366448",
+     "blockNumber": 149203849,
+     "timestamp": 1797601528,
+     "from": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5"
+    },
+    {
+     "orderIndex": 1,
+     "isBuy": false,
+     "tick": 3,
+     "lots": 10,
+     "maker": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+     "tx": "0xdc790256e3abd080515611e2878d3a3bf4b34c873ad895f4585d7c510252abfe",
+     "gasUsed": "1366460",
+     "blockNumber": 149203859,
+     "timestamp": 1797601533,
+     "from": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176"
+    },
+    {
+     "orderIndex": 2,
+     "isBuy": true,
+     "tick": 6,
+     "lots": 8,
+     "maker": "0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+     "tx": "0xf6fe90ee852228ef35471bd5c0c13d8a1180d3a79915b6acf89ab52bd767e827",
+     "gasUsed": "1366460",
+     "blockNumber": 149203871,
+     "timestamp": 1797601538,
+     "from": "0x70785e01253FCFa0e93947BE66B8952BAE58c304"
+    },
+    {
+     "orderIndex": 3,
+     "isBuy": false,
+     "tick": 5,
+     "lots": 6,
+     "maker": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+     "tx": "0x74422c50a48eb1378f234f45a853c83212fa86cee463776e62580960a3fa90b7",
+     "gasUsed": "1366460",
+     "blockNumber": 149203881,
+     "timestamp": 1797601543,
+     "from": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201"
+    },
+    {
+     "orderIndex": 4,
+     "isBuy": true,
+     "tick": 2,
+     "lots": 15,
+     "maker": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+     "tx": "0x7ce7e1587a7d28116009f069886ceddf6946b3598b016e0622f6d7a51dd3ca79",
+     "gasUsed": "1366460",
+     "blockNumber": 149203892,
+     "timestamp": 1797601548,
+     "from": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e"
+    },
+    {
+     "orderIndex": 5,
+     "isBuy": false,
+     "tick": 7,
+     "lots": 4,
+     "maker": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5",
+     "tx": "0x7cddfa37d4efe7b236cb410b8ed79402663e297da673358a284ff4c0b4282a41",
+     "gasUsed": "1369482",
+     "blockNumber": 149203903,
+     "timestamp": 1797601553,
+     "from": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5"
+    }
+   ],
+   "life": {
+    "openSession": {
+     "tx": "0xd21c03457c8c76f1c6ac34bc351fca04fe7f6ff9fd2b23e7e72dc9c5442028a6",
+     "from": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+     "gasUsed": "120515",
+     "blockNumber": 149203369,
+     "timestamp": 1797601312
+    },
+    "closeSession": {
+     "tx": "0xa264089bbff0623534168b1f0c400a34a4d569a3ec543213e067b3975ad9b651",
+     "from": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+     "gasUsed": "598309",
+     "blockNumber": 149203815,
+     "timestamp": 1797601513
+    },
+    "finalizeClearing": {
+     "tx": "0x1db4659374fce66dbdf973cbd3d35133acfd63ec57d73e1744512b9f62effb25",
+     "from": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+     "gasUsed": "499725",
+     "blockNumber": 149203837,
+     "timestamp": 1797601523
+    },
+    "sweepResidual": {
+     "tx": "0x43a9e2b5345cec1e1fd3ce8e3f62df69f5505845e636c1a7b595c0c506fe1f88",
+     "from": "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+     "gasUsed": "671898",
+     "blockNumber": 149203914,
+     "timestamp": 1797601558
+    }
+   },
+   "expectedClearing": {
+    "tStar": 4,
+    "bpsBuy": "5000",
+    "bpsSell": "10000",
+    "volume": "10",
+    "B": "20",
+    "S": "10",
+    "price": "1400000"
+   },
+   "contractClearing": {
+    "tStar": 4,
+    "price": "1400000",
+    "bpsBuy": "5000",
+    "bpsSell": "10000",
+    "volume": "10"
+   },
+   "chainInfo": [
+    "3",
+    "0x54698C2FA2542899E4B78E89A1B13d81E50ddCC4",
+    "0x9b328332F48d097D09009125648C470D515AAd74",
+    "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "8",
+    "1000000",
+    "100000",
+    "1797601492",
+    "4",
+    "1400000",
+    "5000",
+    "10000",
+    "10",
+    "6"
+   ]
+  }
+ ],
+ "setOperators": [
+  {
+   "label": "setOperator ACME 0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+   "tx": "0x2f39d486c9d5c82f92dbc0b19863e152983f18087b2d9479a21d1cd9a81a5680",
+   "from": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+   "gasUsed": "46150"
+  },
+  {
+   "label": "setOperator cUSDC 0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+   "tx": "0x1c1a84eedcf4397bdf99562dd2ac7be1722abf341427377584dc436e0336ddc1",
+   "from": "0x417d0952A0F1E01D9a731f44eFdF9CAe79A7b8C5",
+   "gasUsed": "51234"
+  },
+  {
+   "label": "setOperator ACME 0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+   "tx": "0x2334fd74374f9468af6e874a5b5da44b681822a6f7950f7c42e48f3ab343e8f5",
+   "from": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+   "gasUsed": "46150"
+  },
+  {
+   "label": "setOperator cUSDC 0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+   "tx": "0xdaf88f5b93b709f5f045c07b6a2c71f663c00f7458181171f6dbe6efc2f00fd6",
+   "from": "0x8A62A1d23204ac25f4A7D4CfDe93906EE61d3176",
+   "gasUsed": "51234"
+  },
+  {
+   "label": "setOperator ACME 0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+   "tx": "0xbd6915687aaff9dfd6fa6fcd8304ed7ee67ec6379dcbffc06f0ca307085e13a4",
+   "from": "0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+   "gasUsed": "46150"
+  },
+  {
+   "label": "setOperator cUSDC 0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+   "tx": "0x0f60702ff6ffddcbe45db3e995239ae1431e57a42a5ef9f857fad9e6c212a5c9",
+   "from": "0x70785e01253FCFa0e93947BE66B8952BAE58c304",
+   "gasUsed": "51234"
+  },
+  {
+   "label": "setOperator ACME 0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+   "tx": "0xcc9210b406d4b5f51d85a10bac79dc21bbcc75dc477d7b681c00510db522ecbe",
+   "from": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+   "gasUsed": "46150"
+  },
+  {
+   "label": "setOperator cUSDC 0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+   "tx": "0xfa4fb57d7e8845fce35d0b681fd44fa9fe23e30e9e18b4d7c45234347fe08571",
+   "from": "0xa414e10AE6a51D60679E14FcE771B7CDc7BB2201",
+   "gasUsed": "51234"
+  },
+  {
+   "label": "setOperator ACME 0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+   "tx": "0x1f202a3fa05520d59b7d6b949e6bcbe7ba19e1eef68e8d1d17fa241c832df430",
+   "from": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+   "gasUsed": "46150"
+  },
+  {
+   "label": "setOperator cUSDC 0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+   "tx": "0x13e220d9aecc919e22b073fdd3adc507cb0ae4d63e67e14b9ac751f368e34aa7",
+   "from": "0xcE40212BFed6b8155C52f6d22355253F85Ca0c5e",
+   "gasUsed": "51234"
+  },
+  {
+   "label": "setOperator ACME 0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5",
+   "tx": "0xfdcf1881a9956835d2d3cadfb0f252ed333c7a7c6f969101851a298c4394f025",
+   "from": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5",
+   "gasUsed": "46150"
+  },
+  {
+   "label": "setOperator cUSDC 0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5",
+   "tx": "0x6441f3106a20f0746256155cb2fdcb0b2f8b2f39e95090a5384d4bf4eff279bb",
+   "from": "0x9ae89355230a970a65595c42A2b7d0Cf187Af3f5",
+   "gasUsed": "51234"
+  }
+ ]
+}
