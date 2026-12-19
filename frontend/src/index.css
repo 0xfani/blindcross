@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-ink-950 text-paper font-sans antialiased;
+  }
+  ::selection {
+    @apply bg-accent/30 text-paper;
+  }
+}
+
+@layer utilities {
+  /* BRIEF §6: monospace + tabular figures for every number (tick/price/volume). */
+  .num {
+    @apply font-mono tabular-nums;
+  }
+  .accent-text {
+    @apply text-accent;
+  }
+}
