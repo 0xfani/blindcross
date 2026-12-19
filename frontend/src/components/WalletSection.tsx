@@ -264,7 +264,8 @@ export function WalletSection({ wallet }: { wallet: WalletState | null }) {
             <li>
               — <span className="text-paper">Funding required:</span> tBNB for gas
               (~4M gas per order) and shielded cUSDCMock to post size. Funding the
-              demo wallet is a separate decision — faucet notes live in PROGRESS.md.
+              demo wallet is a separate decision — testnet tBNB comes from the
+              official BNB Chain faucet at bnbchain.org.
             </li>
             <li>
               — <span className="text-paper">No wallet?</span> The demo above runs the
