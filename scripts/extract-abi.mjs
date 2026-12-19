@@ -28,3 +28,8 @@ function extract(artifactRel, outName) {
 
 extract("out/BlindCrossSession.sol/BlindCrossSession.json", "BlindCrossSession.json");
 extract("out/ConfidentialAssetToken.sol/ConfidentialAssetToken.json", "ConfidentialAssetToken.json");
+
+// Sync deployments.json -> frontend/src/lib/ so the app never hardcodes
+// addresses (deployments.json stays the single source of truth).
+writeFileSync(libDir + "deployments.json", readFileSync(fileURLToPath(new URL("../deployments.json", import.meta.url)), "utf8"));
+console.log("deployments.json -> frontend/src/lib/deployments.json (copied)");

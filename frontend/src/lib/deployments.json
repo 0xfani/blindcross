@@ -1,0 +1,23 @@
+{
+  "chain": "bsc-testnet-97",
+  "chainId": 97,
+  "rpc": "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+  "relayer": "https://relayer.testnet.zama.org",
+  "explorer": "https://testnet.bscscan.com",
+  "contracts": {
+    "blindCrossSession": "0x13d43886bd06b54178945347e1f3292addb173cb",
+    "confidentialAssetToken": "0x9b328332f48d097d09009125648c470d515aad74",
+    "cUSDCMock": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "usdcMock": "0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc"
+  },
+  "deployTx": {
+    "blindCrossSession": "0x0bb3ed04f193621832406f4f0b6ed0e24af0a49262a5a2b53595e8efc4d39024",
+    "confidentialAssetToken": "0x8cbc60c17a869b1cd6c6334b47c09a9e99502dbb2976a1066c36539c8f6ad5cc",
+    "dustMint": "0x38ea9dd988ec5ca924eb457ce51fdba06f50e8d08c48d2ffa1774ce8b8baea42"
+  },
+  "deployedAt": "2026-12-18",
+  "phase1Spike": {
+    "spikeAccumulator": "0x8beabbb507c5067b29b157d7782491acae094e30",
+    "deployTx": "0xb9501cd861489c02d3035521cc7b0e011026e5821c29377a96ed10a2ec88244e"
+  }
+}

@@ -1,15 +1,28 @@
-export default function App() {
+// App shell: Navbar (wallet #9) → Hero → HowItWorks (bento) → DemoSection
+// (#10/#12/#13/#14/#15, no wallet) → WalletSection (#9–#12, #14 live) → Footer.
+import { useState } from "react";
+import { Navbar } from "./components/Navbar";
+import { Hero } from "./components/Hero";
+import { HowItWorks } from "./components/HowItWorks";
+import { DemoSection } from "./components/DemoSection";
+import { WalletSection } from "./components/WalletSection";
+import { Footer } from "./components/Footer";
+import type { WalletState } from "./lib/wallet";
+
+export function App() {
+  const [wallet, setWallet] = useState<WalletState | null>(null);
   return (
-    <main className="min-h-screen flex items-center justify-center px-6">
-      <div className="text-center">
-        <p className="num text-accent text-xs tracking-[0.3em] uppercase">BlindCross</p>
-        <h1 className="mt-3 text-3xl sm:text-4xl font-semibold tracking-tight">
-          Confidential Call Auction
-        </h1>
-        <p className="mt-3 text-muted text-sm">
-          frontend scaffold online · SDK browser spike next
-        </p>
-      </div>
-    </main>
+    <div className="min-h-screen bg-ink-950 text-paper">
+      <Navbar wallet={wallet} onWallet={setWallet} />
+      <main>
+        <Hero />
+        <HowItWorks />
+        <DemoSection />
+        <WalletSection wallet={wallet} />
+      </main>
+      <Footer />
+    </div>
   );
 }
+
+export default App;
