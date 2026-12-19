@@ -2,10 +2,10 @@
 // wallet — connect, open, order, close, finalize, claim. Needs funding
 // (tBNB gas + shielded cUSDCMock); funding is Fani's call (BRIEF §5).
 // Injected EIP-1193 only — Reown deferred (projectId = account).
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ethers } from "ethers";
 import { readSessionInfo, type SessionInfo } from "../lib/session";
-import { readBucketHandles, readOrder } from "../lib/reads";
+import { readBucketHandles, readOrder, readConfidentialBalance } from "../lib/reads";
 import {
   makeSdk,
   encryptOrder,
@@ -16,9 +16,10 @@ import {
   finalizeClearingTx,
   claimOrderTx,
   openSessionTx,
+  ensureOperator,
 } from "../lib/fhe";
 import { computeClearing, packWords } from "../lib/clearing";
-import { ACME_ADDR, CUSDC_MOCK, CHAIN_ID, RPC, phaseName } from "../lib/chain";
+import { ACME_ADDR, CUSDC_MOCK, CHAIN_ID, RPC, rpcProvider, phaseName } from "../lib/chain";
 import { fmtUtc } from "../lib/format";
 import type { WalletState } from "../lib/wallet";
 import { Badge, Btn } from "./ui";
@@ -43,6 +44,30 @@ export function WalletSection({ wallet }: { wallet: WalletState | null }) {
   const [receipts, setReceipts] = useState<TxRow[]>([]);
   const [myOrders, setMyOrders] = useState<{ idx: number; claimed: boolean }[]>([]);
   const [openWindow, setOpenWindow] = useState("10");
+  const [balances, setBalances] = useState<{ tbnb: string; acme: string } | null>(null);
+
+  // Directive §5: surface wallet balances in the UI. tBNB is public; the
+  // cUSDCMock balance is ERC-7984 confidential — only sealed/empty status
+  // is public (a real amount needs the holder's own userDecrypt; we never
+  // fabricate or proxy it).
+  useEffect(() => {
+    if (!wallet) { setBalances(null); return; }
+    let live = true;
+    (async () => {
+      try {
+        const t = await rpcProvider.getBalance(wallet.address);
+        const h = (await readConfidentialBalance(ACME_ADDR, wallet.address)).toLowerCase();
+        if (!live) return;
+        setBalances({
+          tbnb: Number(ethers.formatEther(t)).toFixed(4),
+          acme: h === "0x" + "0".repeat(64) ? "not funded" : "sealed — encrypted",
+        });
+      } catch {
+        if (live) setBalances({ tbnb: "—", acme: "read failed" });
+      }
+    })();
+    return () => { live = false; };
+  }, [wallet]);
   const [openBusy, setOpenBusy] = useState(false);
 
   const wrongChain = wallet !== null && wallet.chainId !== CHAIN_ID;
@@ -96,6 +121,8 @@ export function WalletSection({ wallet }: { wallet: WalletState | null }) {
     if (!wallet || sid === null) return;
     setActionErr(null);
     try {
+      setStage("Approving session as operator (one-time)…");
+      await ensureOperator(wallet.signer, ACME_ADDR, CUSDC_MOCK);
       setStage("Encrypting in browser (~15 s)…");
       const sdk = makeSdk(wallet.signer);
       const enc = await encryptOrder(sdk, wallet.address, side === "buy", tick, lots);
@@ -267,6 +294,17 @@ export function WalletSection({ wallet }: { wallet: WalletState | null }) {
       <h2 className="text-2xl font-bold tracking-tight text-paper sm:text-3xl">
         Your session, your keys, your fills.
       </h2>
+
+      {balances && (
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[12px]">
+          <span className="text-muted">
+            tBNB <span className="num text-paper">{balances.tbnb}</span>
+          </span>
+          <span className="text-muted">
+            cUSDCMock <span className="num text-paper">{balances.acme}</span>
+          </span>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.1fr]">
         {/* left: session control */}

@@ -84,6 +84,35 @@ export async function decryptBuckets(sdk: ZamaSDK, sessionId: number): Promise<D
   return { handles, clearValues, decryptionProof: toHex(dec.decryptionProof) };
 }
 
+/** ERC-7984 operator approval — BlindCrossSession.submitOrder reverts
+ *  OperatorNotApproved unless the maker approved the session contract as
+ *  operator on BOTH tokens (BlindCrossSession.sol:192-193). One-time per
+ *  wallet per token; mirrors the proven E2E step: setOperator(session,
+ *  uint48 max). Returns the tx hashes it sent (empty = already approved). */
+export async function ensureOperator(
+  signer: ethers.Signer,
+  asset: string,
+  payment: string,
+): Promise<string[]> {
+  const frag = [
+    "function isOperator(address,address) view returns (bool)",
+    "function setOperator(address,uint48)",
+  ];
+  const me = await signer.getAddress();
+  const sent: string[] = [];
+  for (const token of [asset, payment]) {
+    const c = new ethers.Contract(token, frag as any, signer);
+    const ok = (await (c as any).isOperator(me, SESSION_ADDR)) as boolean;
+    if (!ok) {
+      const tx = await (c as any).setOperator(SESSION_ADDR, 2n ** 48n - 1n);
+      const rc = await tx.wait();
+      if (!rc || rc.status !== 1) throw new Error(`setOperator reverted: ${tx.hash}`);
+      sent.push(tx.hash);
+    }
+  }
+  return sent;
+}
+
 export interface TxResult {
   hash: string;
   gasUsed: string | null;

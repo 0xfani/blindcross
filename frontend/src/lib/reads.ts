@@ -4,6 +4,15 @@
 import { ethers } from "ethers";
 import { SESSION_ADDR, rpcProvider } from "./chain";
 import sessionAbi from "./BlindCrossSession.json";
+import tokenAbi from "./ConfidentialAssetToken.json";
+
+/** ERC-7984 confidential balance handle of `who` at `asset` (public read).
+ *  bytes32(0) = never funded; a real handle = sealed balance — the amount
+ *  itself needs the holder's own userDecrypt and is never exposed publicly. */
+export async function readConfidentialBalance(asset: string, who: string): Promise<string> {
+  const c = new ethers.Contract(asset, tokenAbi as any, rpcProvider);
+  return (await c.confidentialBalanceOf(who)) as string;
+}
 
 export async function readBucketHandles(sessionId: number): Promise<string[]> {
   const c = new ethers.Contract(SESSION_ADDR, sessionAbi as any, rpcProvider);
