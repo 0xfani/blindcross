@@ -4,3 +4,5 @@ cache
 broadcast
 dependencies
 .env
+# Generated E2E artifact (rewritten every run) — keep out of the repo
+e2e-report.json
