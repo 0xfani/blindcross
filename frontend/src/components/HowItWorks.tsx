@@ -7,7 +7,7 @@
 // lifecycle steps stagger in (item 3). Hash-like strings stay static (item 9
 // hard rule — no motion on addresses/handles).
 import { Badge, Lock } from "./ui";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 const BID = [0, 0, 0, 6, 0, 10, 4, 0]; // buys per tick (lots) — session #3
 const ASK = [0, 0, 10, 0, 8, 0, 12, 0]; // sells per tick (lots) — session #3
@@ -23,6 +23,7 @@ const CELL = (delay: number) => ({
 });
 
 export function HowItWorks() {
+  const reduce = useReducedMotion();
   return (
     <section id="how" className="mx-auto w-full max-w-6xl px-5 py-16">
       <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent-dim">
@@ -34,7 +35,7 @@ export function HowItWorks() {
 
       <div className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-6">
         {/* Big cell — the clearing mechanic + mini ladder (real data). */}
-        <motion.div {...CELL(0)} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-4 sm:row-span-2">
+        <motion.div {...(reduce ? {} : CELL(0))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-4 sm:row-span-2">
           <Badge tone="accent">Uniform-price clearing</Badge>
           <h3 className="mt-4 text-lg font-bold text-paper">
             One price. Everyone filled at the same level.
@@ -61,7 +62,7 @@ export function HowItWorks() {
                     <motion.div
                       className="h-2 origin-right rounded-sm bg-buy/70"
                       style={{ width: `${(BID[t] / MAXV) * 100}%` }}
-                      initial={{ scaleX: 0 }}
+                      initial={reduce ? undefined : { scaleX: 0 }}
                       whileInView={{ scaleX: 1 }}
                       viewport={{ once: true, margin: "-40px" }}
                       transition={{ duration: 0.5, ease: "easeOut", delay: 0.1 + i * 0.045 }}
@@ -76,7 +77,7 @@ export function HowItWorks() {
                     <motion.div
                       className="h-2 origin-left rounded-sm bg-sell/70"
                       style={{ width: `${(ASK[t] / MAXV) * 100}%` }}
-                      initial={{ scaleX: 0 }}
+                      initial={reduce ? undefined : { scaleX: 0 }}
                       whileInView={{ scaleX: 1 }}
                       viewport={{ once: true, margin: "-40px" }}
                       transition={{ duration: 0.5, ease: "easeOut", delay: 0.1 + i * 0.045 }}
@@ -99,7 +100,7 @@ export function HowItWorks() {
         </motion.div>
 
         {/* Encrypted book */}
-        <motion.div {...CELL(0.06)} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-2">
+        <motion.div {...(reduce ? {} : CELL(0.06))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-2">
           <Badge>
             <Lock size={11} /> Encrypted book
           </Badge>
@@ -111,7 +112,7 @@ export function HowItWorks() {
         </motion.div>
 
         {/* Selective disclosure */}
-        <motion.div {...CELL(0.12)} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-2">
+        <motion.div {...(reduce ? {} : CELL(0.12))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-2">
           <Badge tone="buy">Selective disclosure</Badge>
           <p className="mt-4 text-sm leading-relaxed text-muted">
             After clearing you decrypt your own order and fill. Outsiders see exactly
@@ -120,7 +121,7 @@ export function HowItWorks() {
         </motion.div>
 
         {/* Permissionless lifecycle */}
-        <motion.div {...CELL(0.18)} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-3">
+        <motion.div {...(reduce ? {} : CELL(0.18))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-3">
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
             Permissionless lifecycle
           </p>
@@ -138,7 +139,7 @@ export function HowItWorks() {
             ).map(([n, txt], i) => (
               <motion.li
                 key={n}
-                initial={{ opacity: 0, x: -8 }}
+                initial={reduce ? undefined : { opacity: 0, x: -8 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, margin: "-40px" }}
                 transition={{ duration: 0.3, ease: "easeOut", delay: 0.1 + i * 0.05 }}
@@ -150,7 +151,7 @@ export function HowItWorks() {
         </motion.div>
 
         {/* What the chain sees */}
-        <motion.div {...CELL(0.24)} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-3">
+        <motion.div {...(reduce ? {} : CELL(0.24))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-3">
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
             What the chain sees
           </p>

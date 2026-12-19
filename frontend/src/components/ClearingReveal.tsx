@@ -8,7 +8,7 @@
 // at 0); prefers-reduced-motion snaps straight to the final value (hard
 // rule — no roll). Numbers stay .num mono tabular throughout.
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Badge, Lock } from "./ui";
 import { fmtBps, fmtPrice } from "../lib/format";
 
@@ -59,6 +59,7 @@ export function ClearingReveal({
   onReveal?: () => void;
   revealing?: boolean;
 }) {
+  const reduce = useReducedMotion();
   const targetPrice = data ? Number(data.price) / 1e6 : 0;
   const targetVol = data ? Number(data.volume) : 0;
   const cp = useCountUp(targetPrice, data !== null);
@@ -71,7 +72,7 @@ export function ClearingReveal({
       {!data ? (
         <motion.div
           key="sealed"
-          initial={{ opacity: 0 }}
+          initial={reduce ? undefined : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 0.98 }}
           transition={{ duration: 0.15 }}
@@ -102,7 +103,7 @@ export function ClearingReveal({
       ) : (
         <motion.div
           key="revealed"
-          initial={{ opacity: 0, y: 10, scale: 0.985 }}
+          initial={reduce ? undefined : { opacity: 0, y: 10, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0 }}
           transition={{ type: "spring", stiffness: 260, damping: 28 }}

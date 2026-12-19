@@ -3,7 +3,7 @@
 // theme adds a soft Zama Yellow wash (DIRECTIVE #4 — hero ONLY, low
 // opacity, painted under content). Every number here is real
 // (measured/deployed values — see Footer).
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Badge, Btn, Stat } from "./ui";
 
 const FLOW = ["BUY 10 lots @ 1.5000", "SELL 8 lots @ 1.4000", "BUY 6 lots @ 1.3000", "SELL 12 lots @ 1.6000"];
@@ -16,13 +16,14 @@ function scrollTo(id: string) {
 }
 
 export function Hero() {
+  const reduce = useReducedMotion();
   return (
     <header id="top" className="hero-wash relative overflow-hidden border-b border-ink-700">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-20 lg:grid-cols-[1.2fr_1fr] lg:py-24">
         {/* Copy column rises in on load (motion item 5 — subtle spring;
             MotionConfig reducedMotion="user" makes it instant when asked). */}
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={reduce ? undefined : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 220, damping: 26 }}
         >
@@ -52,7 +53,7 @@ export function Hero() {
             entrance: the panel holds a code/hash-like string, which hard
             rule item 9 keeps free of transform motion. */}
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={reduce ? undefined : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.6, delay: 0.15 }}
           className="relative hidden self-center lg:block"

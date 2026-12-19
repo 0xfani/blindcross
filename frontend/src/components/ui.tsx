@@ -4,7 +4,7 @@
 // resolve through theme tokens (tailwind.config.js → CSS variables) —
 // no hardcoded hex in components.
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 export function Lock({ size = 14 }: { size?: number }) {
   return (
@@ -116,12 +116,13 @@ export function Stat({
   sub?: ReactNode;
   className?: string;
 }) {
+  const reduce = useReducedMotion();
   return (
     // Motion items 3/5: cells rise in on first view with a subtle spring.
     // Value text stays static here (no odometer — only the clearing price
     // and volume roll, per DIRECTIVE #4 item 2).
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={reduce ? undefined : { opacity: 0, y: 10 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       transition={{ type: "spring", stiffness: 260, damping: 26 }}

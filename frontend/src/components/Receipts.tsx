@@ -7,7 +7,7 @@
 // amounts swap to revealed detail (item 6). Addresses/hashes themselves are
 // never animated (item 9) — rows only fade/rise as a unit.
 import { type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Lock } from "./ui";
 import { explorerTx } from "../lib/chain";
 import { fmtAddr, fmtUtc } from "../lib/format";
@@ -62,6 +62,7 @@ export interface TxRow {
 }
 
 export function TxList({ rows, insider }: { rows: TxRow[]; insider: boolean }) {
+  const reduce = useReducedMotion();
   if (rows.length === 0) {
     return (
       <p className="rounded-md border border-ink-700 bg-ink-900 px-4 py-3 text-xs text-muted">
@@ -77,7 +78,7 @@ export function TxList({ rows, insider }: { rows: TxRow[]; insider: boolean }) {
         // hash and address inside stay static text (item 9 hard rule).
         <motion.li
           key={r.tx + r.label + i}
-          initial={{ opacity: 0, y: 6 }}
+          initial={reduce ? undefined : { opacity: 0, y: 6 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-20px" }}
           transition={{ duration: 0.3, ease: "easeOut", delay: Math.min(i, 8) * 0.045 }}
@@ -92,7 +93,7 @@ export function TxList({ rows, insider }: { rows: TxRow[]; insider: boolean }) {
               (insider ? (
                 <motion.span
                   key="detail"
-                  initial={{ opacity: 0 }}
+                  initial={reduce ? undefined : { opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.15 }}
@@ -102,7 +103,7 @@ export function TxList({ rows, insider }: { rows: TxRow[]; insider: boolean }) {
               ) : (
                 <motion.span
                   key="sealed"
-                  initial={{ opacity: 0 }}
+                  initial={reduce ? undefined : { opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.15 }}

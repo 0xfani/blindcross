@@ -5,7 +5,7 @@
 // Motion (DIRECTIVE #4): CTA morphs into the revealed legend via
 // AnimatePresence (items 1/6), depth bars grow with compositor-only scaleX
 // + 45 ms stagger (items 3/5). Opaque handles are never animated (item 9).
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Lock } from "./ui";
 import { fmtPrice } from "../lib/format";
 
@@ -33,6 +33,7 @@ export function TickLadder({
   onReveal?: () => void;
   revealing?: boolean;
 }) {
+  const reduce = useReducedMotion();
   let maxV = 1n;
   if (buckets) {
     for (const b of buckets) {
@@ -79,7 +80,7 @@ export function TickLadder({
                   <motion.div
                     className="h-2.5 origin-right rounded-sm bg-buy/70"
                     style={{ width: `${Number((b.buy * 100n) / maxV)}%` }}
-                    initial={{ scaleX: 0 }}
+                    initial={reduce ? undefined : { scaleX: 0 }}
                     animate={{ scaleX: 1 }}
                     transition={{ duration: 0.5, ease: "easeOut", delay }}
                   />
@@ -97,7 +98,7 @@ export function TickLadder({
                   <motion.div
                     className="h-2.5 origin-left rounded-sm bg-sell/70"
                     style={{ width: `${Number((b.sell * 100n) / maxV)}%` }}
-                    initial={{ scaleX: 0 }}
+                    initial={reduce ? undefined : { scaleX: 0 }}
                     animate={{ scaleX: 1 }}
                     transition={{ duration: 0.5, ease: "easeOut", delay }}
                   />
@@ -129,7 +130,7 @@ export function TickLadder({
             type="button"
             onClick={onReveal}
             disabled={revealing}
-            initial={{ opacity: 0 }}
+            initial={reduce ? undefined : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 0.98 }}
             transition={{ duration: 0.15 }}
@@ -143,7 +144,7 @@ export function TickLadder({
         {buckets !== null && (
           <motion.div
             key="legend"
-            initial={{ opacity: 0, y: 6 }}
+            initial={reduce ? undefined : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}

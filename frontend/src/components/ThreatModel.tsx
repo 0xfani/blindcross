@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Badge } from "./ui";
 
 const CELL = (delay = 0) => ({
@@ -163,9 +163,10 @@ const SOURCES: { label: string; url: string }[] = [
 ];
 
 export function ThreatModel() {
+  const reduce = useReducedMotion();
   return (
     <section id="threat" aria-labelledby="threat-heading" className="mx-auto w-full max-w-6xl px-5 py-16">
-      <motion.div {...CELL(0)}>
+      <motion.div {...(reduce ? {} : CELL(0))}>
         <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent-dim">Threat model</p>
         <h2 id="threat-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
           Sealed bids change the attack surface
@@ -180,14 +181,14 @@ export function ThreatModel() {
       {GROUPS.map((g) => (
         <div key={g.key} className="mt-10">
           <motion.h3
-            {...CELL(0)}
+            {...(reduce ? {} : CELL(0))}
             className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted"
           >
             {g.name}
           </motion.h3>
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             {PATTERNS.filter((p) => p.group === g.key).map((p, i) => (
-              <motion.div key={p.n} {...CELL(i * 0.05)} className="rounded-md border border-ink-700 bg-ink-900 p-5">
+              <motion.div key={p.n} {...(reduce ? {} : CELL(i * 0.05))} className="rounded-md border border-ink-700 bg-ink-900 p-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs text-muted">{String(p.n).padStart(2, "0")}</span>
                   <h4 className="text-sm font-semibold">{p.title}</h4>
@@ -205,7 +206,7 @@ export function ThreatModel() {
         </div>
       ))}
 
-      <motion.div {...CELL(0)} className="mt-10 rounded-md border-l-2 border-accent bg-ink-900 p-5">
+      <motion.div {...(reduce ? {} : CELL(0))} className="mt-10 rounded-md border-l-2 border-accent bg-ink-900 p-5">
         <p className="text-sm leading-relaxed">
           <span className="font-semibold text-accentText">The strongest argument: </span>
           shill bidding, last-second sniping and bid conditioning only exist because bids are visible.
@@ -215,14 +216,14 @@ export function ThreatModel() {
       </motion.div>
 
       <div className="mt-10">
-        <motion.h3 {...CELL(0)} className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
+        <motion.h3 {...(reduce ? {} : CELL(0))} className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
           Mitigations, verified against the contract
         </motion.h3>
         <div className="mt-3 rounded-md border border-ink-700 bg-ink-900">
           {VERIFIED.map((v, i) => (
             <motion.div
               key={v.claim}
-              {...CELL(i * 0.04)}
+              {...(reduce ? {} : CELL(i * 0.04))}
               className={`grid gap-1 p-4 sm:grid-cols-[220px_1fr] sm:gap-4 ${i > 0 ? "border-t border-ink-700" : ""}`}
             >
               <p className="text-[13px] font-semibold">{v.claim}</p>
@@ -233,10 +234,10 @@ export function ThreatModel() {
       </div>
 
       <div className="mt-10">
-        <motion.h3 {...CELL(0)} className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
+        <motion.h3 {...(reduce ? {} : CELL(0))} className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
           Limits, stated honestly
         </motion.h3>
-        <motion.ol {...CELL(0.05)} className="mt-3 space-y-2 rounded-md border border-ink-700 bg-ink-900 p-5">
+        <motion.ol {...(reduce ? {} : CELL(0.05))} className="mt-3 space-y-2 rounded-md border border-ink-700 bg-ink-900 p-5">
           {LIMITS.map((l, i) => (
             <li key={i} className="flex gap-3 text-[13px] leading-relaxed text-muted">
               <span className="font-mono text-accentText">{String(i + 1).padStart(2, "0")}</span>
