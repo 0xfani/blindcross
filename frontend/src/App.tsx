@@ -6,6 +6,7 @@ import { Hero } from "./components/Hero";
 import { HowItWorks } from "./components/HowItWorks";
 import { DemoSection } from "./components/DemoSection";
 import { WalletSection } from "./components/WalletSection";
+import { ThreatModel } from "./components/ThreatModel";
 import { Footer } from "./components/Footer";
 import type { WalletState } from "./lib/wallet";
 
@@ -19,6 +20,7 @@ export function App() {
         <HowItWorks />
         <DemoSection />
         <WalletSection wallet={wallet} />
+        <ThreatModel />
       </main>
       <Footer />
     </div>

@@ -70,6 +70,9 @@ export function Navbar({
           <a href="#demo" className="hidden text-xs text-muted transition-colors hover:text-accentText sm:inline">
             Demo
           </a>
+          <a href="#threat" className="hidden text-xs text-muted transition-colors hover:text-accentText sm:inline">
+            Threat model
+          </a>
           <button
             type="button"
             onClick={onToggleTheme}
