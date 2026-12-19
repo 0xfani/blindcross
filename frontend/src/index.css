@@ -2,10 +2,57 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   BlindCross theme tokens — DIRECTIVE #4 (19 Des 2026).
+   Palette authority: Zama Brand Kit (Zama Yellow #FFD209,
+   #000000, #2D2D2D, #F4F4F4, #FFFFFF — zama.org/zama-brand-kit).
+   Dark = default (existing charcoal ramp, zero visual regression).
+   Light = bone/cream page + white cards + same Zama Yellow.
+   Values are RGB triples, consumed by tailwind.config.js with
+   <alpha-value> so opacity modifiers keep working. Contrast ratios
+   (WCAG AA) are recorded in PROGRESS.md.
+   ============================================================ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: 8 9 11; /* #08090b page */
+  --c-surface: 12 14 17; /* #0c0e11 card */
+  --c-surface-2: 17 20 26; /* #11141a raised surface */
+  --c-surface-3: 22 26 34; /* #161a22 alt card */
+  --c-border: 31 37 48; /* #1f2530 border */
+  --c-border-strong: 85 101 126; /* #55657e — 3.4:1 on #08090b, UI border AA (1.4.11) */
+  --c-text: 232 234 239; /* #e8eaef bone white — 15.4:1 on bg */
+  --c-muted: 139 147 163; /* #8b93a3 — 7.4:1 on bg, AA */
+  --c-accent: 255 210 9; /* #FFD209 Zama Yellow */
+  --c-accent-dim: 180 146 7; /* #B49207 — 6.6:1 on bg, AA kicker */
+  --c-accent-glow: 255 228 92; /* #FFE45C hover on solid yellow */
+  --c-accent-text: 255 210 9; /* #FFD209 — 13.6:1 on bg, AA text */
+  --c-on-accent: 10 10 12; /* #0A0A0C — 13.6:1 on yellow */
+  --c-buy: 52 211 153; /* #34d399 — 10.3:1 on bg, AA */
+  --c-sell: 251 113 133; /* #fb7185 — 7.3:1 on bg, AA */
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: 250 247 240; /* #FAF7F0 warm cream page */
+  --c-surface: 255 255 255; /* #FFFFFF card */
+  --c-surface-2: 255 255 255; /* raised = card (borders separate) */
+  --c-surface-3: 255 255 255; /* alt card */
+  --c-border: 231 226 215; /* #E7E2D7 warm gray border */
+  --c-border-strong: 143 134 116; /* #8F8674 — 3.4:1 on cream, UI border AA (1.4.11) */
+  --c-text: 26 26 26; /* #1A1A1A — 15.9:1 on cream */
+  --c-muted: 87 83 78; /* #57534E — 7.0:1 on cream, AA */
+  --c-accent: 255 210 9; /* #FFD209 same yellow */
+  --c-accent-dim: 122 101 3; /* #7A6503 — 5.3:1 on cream, AA */
+  --c-accent-glow: 255 228 92; /* #FFE45C */
+  --c-accent-text: 122 101 3; /* #7A6503 — 5.3:1 (yellow text fails: 1.35) */
+  --c-on-accent: 10 10 12; /* #0A0A0C — 12.0:1 on yellow */
+  --c-buy: 4 120 87; /* #047857 — 5.1:1 on cream, AA */
+  --c-sell: 190 18 60; /* #BE123C — 5.9:1 on cream, AA */
+}
+
 @layer base {
-  :root {
-    color-scheme: dark;
-  }
   html,
   body,
   #root {
@@ -17,6 +64,83 @@
   ::selection {
     @apply bg-accent/30 text-paper;
   }
+
+  /* WCAG 2.4.7 — visible focus everywhere (yellow ring, both themes).
+     Covers buttons, links, inputs, <summary> without per-component edits. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-accent));
+    outline-offset: 2px;
+  }
+}
+
+/* Clearing price — Zama Yellow IS the clearing color (DIRECTIVE #4).
+   Dark: plain yellow text (13.6:1). Light: yellow chip + dark ink (12.0:1)
+   because yellow text on cream fails AA (1.35:1). */
+.clearing-price {
+  color: rgb(var(--c-accent));
+}
+[data-theme="light"] .clearing-price {
+  color: rgb(var(--c-on-accent));
+  background: rgb(var(--c-accent));
+  border-radius: 4px;
+  padding: 0 0.5rem;
+  display: inline-block;
+}
+
+/* Hero headline accent — dark: yellow text. Light: dark text with a soft
+   Zama Yellow marker sweep underneath (yellow stays present, stays AA). */
+.hero-mark {
+  color: rgb(var(--c-accent));
+}
+[data-theme="light"] .hero-mark {
+  color: rgb(var(--c-text));
+  background-image: linear-gradient(transparent 64%, rgb(var(--c-accent) / 0.55) 64%);
+}
+
+/* Soft yellow gradient — HERO ONLY, light theme (DIRECTIVE #4: low
+   opacity, no purple-blue — BRIEF §6). Painted as a background-image on
+   the header element itself so it sits under all content (no z-index games).
+   Dark theme keeps its current mood: no wash. */
+[data-theme="light"] .hero-wash {
+  background-image:
+    radial-gradient(60rem 24rem at 70% -8%, rgb(var(--c-accent) / 0.16), transparent 60%),
+    linear-gradient(180deg, rgb(var(--c-accent) / 0.1) 0%, rgb(var(--c-accent) / 0.03) 45%, transparent 100%);
+}
+
+/* Theme-switch color crossfade (150–250 ms per spec). lib/theme.ts adds
+   .theme-anim to <html> only while switching, then removes it — so this
+   never fights component transitions during normal interaction. */
+html.theme-anim,
+html.theme-anim *,
+html.theme-anim *::before,
+html.theme-anim *::after {
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    fill 200ms ease,
+    stroke 200ms ease,
+    box-shadow 200ms ease !important;
+}
+
+/* HARD RULE (DIRECTIVE #4 item 8): respect prefers-reduced-motion for CSS
+   transitions/animations. framer-motion side is handled by
+   <MotionConfig reducedMotion="user"> in main.tsx. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  html.theme-anim,
+  html.theme-anim *,
+  html.theme-anim *::before,
+  html.theme-anim *::after {
+    transition: none !important;
+  }
 }
 
 @layer utilities {
@@ -25,6 +149,6 @@
     @apply font-mono tabular-nums;
   }
   .accent-text {
-    @apply text-accent;
+    @apply text-accentText;
   }
 }

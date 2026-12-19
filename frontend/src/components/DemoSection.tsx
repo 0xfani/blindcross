@@ -177,7 +177,7 @@ export function DemoSection() {
             onClick={() => setSid(s)}
             className={`rounded-sm border px-4 py-1.5 text-xs font-bold transition-colors ${
               sid === s
-                ? "border-accent bg-accent/10 text-accent"
+                ? "border-accent bg-accent/10 text-accentText"
                 : "border-ink-600 text-muted hover:text-paper"
             }`}
           >
@@ -197,19 +197,21 @@ export function DemoSection() {
             <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
               Order timeline — {insider ? "participant view" : "outsider view (explorer-level)"}
             </p>
-            <TxList rows={orderRows} insider={insider} />
+            {/* key={sid}: switching sessions remounts the lists so the row
+                stagger (DIRECTIVE #4 item 3) replays on content swap. */}
+            <TxList key={sid} rows={orderRows} insider={insider} />
           </div>
           <div>
             <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
               Fill claims
             </p>
-            <TxList rows={claimRows} insider={insider} />
+            <TxList key={sid} rows={claimRows} insider={insider} />
           </div>
           <div>
             <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
               Session lifecycle
             </p>
-            <TxList rows={lifeRows} insider={insider} />
+            <TxList key={sid} rows={lifeRows} insider={insider} />
           </div>
           <p className="text-[11px] leading-relaxed text-muted">
             Honest note: the E2E harness used throwaway test keys, so per-order amounts

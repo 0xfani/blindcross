@@ -1,6 +1,10 @@
-// Shared UI atoms — design system BRIEF §6: dark premium, single sharp
-// accent (#a3e635), monospace for EVERY number, bento over card rows.
+// Shared UI atoms — design system BRIEF §6 + DIRECTIVE #4 (19 Des 2026):
+// premium dark AND light themes (Zama Yellow #FFD209 accent, Zama Brand
+// Kit), monospace for EVERY number, bento over card rows. All colors
+// resolve through theme tokens (tailwind.config.js → CSS variables) —
+// no hardcoded hex in components.
 import type { ReactNode } from "react";
+import { motion } from "motion/react";
 
 export function Lock({ size = 14 }: { size?: number }) {
   return (
@@ -17,7 +21,7 @@ const TONE_CLASS: Record<Tone, string> = {
   muted: "border-ink-600 text-muted",
   buy: "border-buy/40 text-buy",
   sell: "border-sell/40 text-sell",
-  accent: "border-accent/50 text-accent",
+  accent: "border-accent/50 text-accentText",
 };
 
 export function Badge({ children, tone = "muted" }: { children: ReactNode; tone?: Tone }) {
@@ -39,21 +43,29 @@ type BtnProps = {
 };
 
 const BTN_VARIANT: Record<string, string> = {
-  primary: "bg-accent text-ink-950 hover:bg-accent-glow",
-  ghost: "border border-ink-600 text-paper hover:border-accent/60 hover:text-accent",
+  // Solid yellow CTA: dark ink text passes AA on yellow in BOTH themes
+  // (13.6:1 dark · 12.0:1 light). Ghost hover uses the AA text-role yellow.
+  primary: "bg-accent text-onAccent hover:bg-accent-glow",
+  ghost: "border border-ink-600 text-paper hover:border-accent/60 hover:text-accentText",
   danger: "border border-sell/50 text-sell hover:bg-sell/10",
 };
 
 export function Btn({ children, onClick, disabled, variant = "primary", className = "" }: BtnProps) {
   return (
-    <button
+    // Motion item 5: light spring on hover/tap — subtle, not bouncy.
+    // <MotionConfig reducedMotion="user"> (main.tsx) neutralizes springs
+    // when the OS asks for less motion.
+    <motion.button
       type="button"
       onClick={onClick}
       disabled={disabled}
+      whileHover={disabled ? undefined : { scale: 1.02 }}
+      whileTap={disabled ? undefined : { scale: 0.97 }}
+      transition={{ type: "spring", stiffness: 420, damping: 30 }}
       className={`inline-flex items-center justify-center gap-2 rounded-sm px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${BTN_VARIANT[variant]} ${className}`}
     >
       {children}
-    </button>
+    </motion.button>
   );
 }
 
@@ -105,10 +117,19 @@ export function Stat({
   className?: string;
 }) {
   return (
-    <div className={`rounded-md border border-ink-700 bg-ink-900 p-5 ${className}`}>
+    // Motion items 3/5: cells rise in on first view with a subtle spring.
+    // Value text stays static here (no odometer — only the clearing price
+    // and volume roll, per DIRECTIVE #4 item 2).
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ type: "spring", stiffness: 260, damping: 26 }}
+      className={`rounded-md border border-ink-700 bg-ink-900 p-5 ${className}`}
+    >
       <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">{label}</p>
       <p className="num mt-2 text-2xl font-bold text-paper">{value}</p>
       {sub && <p className="mt-1 text-xs leading-relaxed text-muted">{sub}</p>}
-    </div>
+    </motion.div>
   );
 }

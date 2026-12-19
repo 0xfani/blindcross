@@ -37,7 +37,7 @@ export function OrderForm({
         <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
           Place order
         </p>
-        {stage && <span className="num text-[11px] text-accent">{stage}</span>}
+        {stage && <span className="num text-[11px] text-accentText">{stage}</span>}
       </div>
 
       {disabled && disabledReason && (
@@ -99,7 +99,7 @@ export function OrderForm({
             type="button"
             disabled={disabled || stage !== null || lotsB <= 0n}
             onClick={() => onSubmit(side, tick, lotsB)}
-            className="w-full rounded-sm bg-accent px-4 py-2.5 text-sm font-bold text-ink-950 transition-colors hover:bg-accent-glow disabled:cursor-not-allowed disabled:opacity-40"
+            className="w-full rounded-sm bg-accent px-4 py-2.5 text-sm font-bold text-onAccent transition-colors hover:bg-accent-glow disabled:cursor-not-allowed disabled:opacity-40"
           >
             {stage ?? `Submit ${side.toUpperCase()} ${lots || 0} lots`}
           </button>

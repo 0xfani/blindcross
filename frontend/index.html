@@ -5,6 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="BlindCross — confidential two-sided call auction with uniform-price clearing, built on Zama FHEVM (BNB Smart Chain testnet)." />
     <title>BlindCross — Confidential Call Auction</title>
+    <script>
+      // Theme bootstrap — DIRECTIVE #4: runs BEFORE any CSS/React so the
+      // correct palette paints on the first frame (no FOUC). Priority:
+      // saved choice (localStorage bc-theme) → OS prefers-color-scheme → dark.
+      (function () {
+        var t = "dark";
+        try {
+          var saved = localStorage.getItem("bc-theme");
+          if (saved === "light" || saved === "dark") {
+            t = saved;
+          } else if (window.matchMedia("(prefers-color-scheme: light)").matches) {
+            t = "light";
+          }
+        } catch (e) {
+          /* storage blocked — fall through to dark default */
+        }
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.style.colorScheme = t;
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />

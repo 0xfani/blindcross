@@ -2,6 +2,10 @@
 // Sealed state shows opaque handles (what the chain sees); revealed state
 // shows per-tick AGGREGATE depth (BRIEF #10: "visualisasi tick, aggregate
 // saja" — never per-order). Clearing tick highlighted once known.
+// Motion (DIRECTIVE #4): CTA morphs into the revealed legend via
+// AnimatePresence (items 1/6), depth bars grow with compositor-only scaleX
+// + 45 ms stagger (items 3/5). Opaque handles are never animated (item 9).
+import { AnimatePresence, motion } from "motion/react";
 import { Lock } from "./ui";
 import { fmtPrice } from "../lib/format";
 
@@ -48,30 +52,36 @@ export function TickLadder({
             <Lock size={11} /> sealed
           </span>
         ) : (
-          <span className="text-[11px] text-accent">decrypted · aggregates only</span>
+          <span className="text-[11px] text-accentText">decrypted · aggregates only</span>
         )}
       </div>
 
       <div className="space-y-1.5">
-        {Array.from({ length: numTicks }, (_, i) => numTicks - 1 - i).map((t) => {
+        {Array.from({ length: numTicks }, (_, i) => numTicks - 1 - i).map((t, i) => {
           const price = minPrice + BigInt(t) * priceStep;
           const isClear = clearTick === t;
           const b = buckets ? buckets[t] : undefined;
+          const delay = i * 0.045; // item 3: 45 ms stagger, top row first
           return (
             <div
               key={t}
               className={`flex items-center gap-2 rounded-sm px-1 ${isClear ? "bg-accent/10" : ""}`}
             >
               <span
-                className={`num w-16 text-right text-[11px] ${isClear ? "font-bold text-accent" : "text-muted"}`}
+                className={`num w-16 text-right text-[11px] ${isClear ? "font-bold text-accentText" : "text-muted"}`}
               >
                 {fmtPrice(price)}
               </span>
               <div className="flex h-3.5 flex-1 items-center justify-end">
                 {b && b.buy > 0n && (
-                  <div
-                    className="h-2.5 rounded-sm bg-buy/70 transition-all duration-700"
+                  // scaleX = compositor-only (60fps hard rule); origin-right
+                  // grows the bid bar leftward from the centre divider.
+                  <motion.div
+                    className="h-2.5 origin-right rounded-sm bg-buy/70"
                     style={{ width: `${Number((b.buy * 100n) / maxV)}%` }}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.5, ease: "easeOut", delay }}
                   />
                 )}
               </div>
@@ -84,9 +94,12 @@ export function TickLadder({
               </span>
               <div className="flex h-3.5 flex-1 items-center">
                 {b && b.sell > 0n && (
-                  <div
-                    className="h-2.5 rounded-sm bg-sell/70 transition-all duration-700"
+                  <motion.div
+                    className="h-2.5 origin-left rounded-sm bg-sell/70"
                     style={{ width: `${Number((b.sell * 100n) / maxV)}%` }}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.5, ease: "easeOut", delay }}
                   />
                 )}
               </div>
@@ -105,28 +118,49 @@ export function TickLadder({
         </p>
       )}
 
-      {buckets === null && onReveal && (
-        <button
-          type="button"
-          onClick={onReveal}
-          disabled={revealing}
-          className="mt-4 w-full rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-ink-950 transition-colors hover:bg-accent-glow disabled:opacity-40"
-        >
-          {revealing ? "Decrypting buckets on-chain…" : "Reveal buckets (public decrypt)"}
-        </button>
-      )}
-
-      {buckets !== null && (
-        <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-ink-700 pt-3 text-[11px] text-muted">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-sm bg-buy/70" /> bid (lots)
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-sm bg-sell/70" /> ask (lots)
-          </span>
-          {clearTick != null && <span className="num ml-auto text-accent">clearing tick {clearTick}</span>}
-        </div>
-      )}
+      {/* Item 1: the reveal CTA morphs into the revealed legend — 150 ms
+          exit + spring-free enter, no layout jump (item 6: exits 100–200 ms).
+          Item 5: light spring on hover/tap; MotionConfig reducedMotion="user"
+          neutralises both when the OS asks for less motion. */}
+      <AnimatePresence mode="wait" initial={false}>
+        {buckets === null && onReveal && (
+          <motion.button
+            key="cta"
+            type="button"
+            onClick={onReveal}
+            disabled={revealing}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.15 }}
+            whileHover={revealing ? undefined : { scale: 1.01 }}
+            whileTap={revealing ? undefined : { scale: 0.985 }}
+            className="mt-4 w-full rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-onAccent transition-colors hover:bg-accent-glow disabled:opacity-40"
+          >
+            {revealing ? "Decrypting buckets on-chain…" : "Reveal buckets (public decrypt)"}
+          </motion.button>
+        )}
+        {buckets !== null && (
+          <motion.div
+            key="legend"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="mt-4 flex flex-wrap items-center gap-4 border-t border-ink-700 pt-3 text-[11px] text-muted"
+          >
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-4 rounded-sm bg-buy/70" /> bid (lots)
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-4 rounded-sm bg-sell/70" /> ask (lots)
+            </span>
+            {clearTick != null && (
+              <span className="num ml-auto text-accentText">clearing tick {clearTick}</span>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

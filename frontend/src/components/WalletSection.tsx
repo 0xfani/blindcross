@@ -256,7 +256,7 @@ export function WalletSection({ wallet }: { wallet: WalletState | null }) {
         <div className="mt-6 rounded-md border border-ink-700 bg-ink-900 p-6">
           <p className="text-sm leading-relaxed text-muted">
             Connect an injected wallet (MetaMask &amp; friends) on BSC testnet{" "}
-            <span className="num text-accent">chain {CHAIN_ID}</span> from the navbar,
+            <span className="num text-accentText">chain {CHAIN_ID}</span> from the navbar,
             then: open a session, encrypt and submit an order, close the window,
             finalize clearing, claim your fills. Every step is one transaction.
           </p>
@@ -351,7 +351,7 @@ export function WalletSection({ wallet }: { wallet: WalletState | null }) {
                   {fmtUtc(info.windowEnds)} window end
                 </p>
                 {info.phase >= 2 && (
-                  <p className="num text-accent">
+                  <p className="num text-accentText">
                     cleared: t*={info.clearingTick} · vol {info.clearedVolume.toString()}
                   </p>
                 )}

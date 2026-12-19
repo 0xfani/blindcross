@@ -25,7 +25,7 @@ export function Countdown({ windowEnds, phase }: { windowEnds: number; phase: nu
   const m = Math.floor((left % 3600) / 60);
   const s = left % 60;
   return (
-    <span className="num text-sm font-bold text-accent" aria-label="time left in window">
+    <span className="num text-sm font-bold text-accentText" aria-label="time left in window">
       {pad(h)}:{pad(m)}:{pad(s)}
     </span>
   );

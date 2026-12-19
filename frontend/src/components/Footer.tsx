@@ -9,7 +9,7 @@ function AddrRow({ label, addr }: { label: string; addr: string }) {
     <li className="flex items-baseline justify-between gap-3">
       <span className="text-muted">{label}</span>
       <a
-        className="num text-accent hover:underline"
+        className="num text-accentText hover:underline"
         href={explorerAddr(addr)}
         target="_blank"
         rel="noreferrer"
