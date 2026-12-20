@@ -5,14 +5,14 @@
   "relayer": "https://relayer.testnet.zama.org",
   "explorer": "https://testnet.bscscan.com",
   "contracts": {
-    "blindCrossSession": "0x7f3E9c5AC2C3c61aD1Bb3b7609D7C7b5fce776A9",
-    "confidentialAssetToken": "0xD1394af00b1238BfE27E892c46B01cC3575505Bb",
+    "blindCrossSession": "0x3b49E1D94e551f617f76F8B08Ddfd16a2b0DD1A7",
+    "confidentialAssetToken": "0x1DcEAC5fD8A563fC400932d36524EccDB5992d3f",
     "cUSDCMock": "0xbD875FBC6048461f703691793049Da082CeF9e78",
     "usdcMock": "0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc"
   },
   "deployTx": {
-    "confidentialAssetToken": "f539bddc1fbb49adbd7f40979c6ba1f9d52d88f4015623d7d8c808770046af35",
-    "blindCrossSession": "d0406c953289318a4a2d9f18b764dd1b2be6a2d07f14b7d6ff7ce7ebb3d79628"
+    "confidentialAssetToken": "c193776a0498d970f1197236cb8d3cc36b043b962f1db16676d118383da13ceb",
+    "blindCrossSession": "c247e082d0ff3fbc0b856c43babc2cdd22265dd479f8edc3546da320f03131ca"
   },
   "deployedAt": "2026-12-20",
   "phase1Spike": {
@@ -20,21 +20,21 @@
     "deployTx": "0xb9501cd861489c02d3035521cc7b0e011026e5821c29377a96ed10a2ec88244e"
   },
   "deployTxFormat": "hex without 0x prefix",
-  "deployment": 5,
+  "deployment": 6,
   "verification": {
     "sessionId": 1,
     "transactions": {
-      "mintMaker": "c1995770b9960d14f2992a14fb389ea27d2b251f96f9dd0ac5a24722dd46249e",
-      "open": "fb792d65cc671f2a5ce49fb1a68bfa163eec48893e962b99b5e866f6f3a3f7d5",
-      "approveAsset": "fdcd3b08e37dada922451acb315824b9a8fa88df95fc3637faa147a0b9a435fa",
-      "approveCash": "2db5ddf52af8c29aeeccd0a7f20605754c6f3622f35d1b94e0d44d84d1cdcecb",
-      "submit": "6f7ca382ec50322ad65fbe4108e88dd41dfbaf62aeaa535a6b4ecfb90375a58f",
-      "cancel": "f1abb91f6af1a25f76b70d6cbb161e903b2ffd94a4229eadec1a670b1f4d5937",
-      "resubmit": "05fbaebaafd2e4dc9b514e20d79bf178a2774eb2b8fc081a48ecfcbc54733e68",
-      "close": "36fbf79dc4e27318d34128badec6ed8d7deca8564ed87fb2556264241bb7990b",
-      "finalize": "e144a2ccee8eeb4a03e422a4b20c71ed83b22db41ee83a1fbdf02f4670e494e1",
-      "claim": "1cb2acf82a994edc31dc6ac4178a0986af0088f4bccafc1aa4568f26d4b2d805",
-      "sweep": "f028c5ac7252c22eacf6212f8ed2fea39b7c4acf4f9cd6bf244144344a5cba34"
+      "mintMaker": "4b2814790abe0cc234a681888a8019d4093c4397deb73458f4e023811bc22311",
+      "open": "62870816e7608f6af200b2ca64d33b1754ae4e21207386c2bff4121f631e45fc",
+      "approveAsset": "5979b61848484348316be630edbf42ae367a49095945807041b172a0245eaa41",
+      "approveCash": "9fd02f8a55bc5bb0dedecc0bb9b883fd6e906315e9bca4491883bf47c11b4181",
+      "submit": "0bcc51f50efafe94cf57c6bec703496eba8e4bf7f8ed7b307ef1708f63355e5a",
+      "cancel": "b6224695b41fe789f5dbeac64f1a489f5df6146bba86f8f6e7c761bcfa00f858",
+      "resubmit": "12df452aaf582c0abefe8706d513df9eb8689e55860e09993103bbb5a45517fe",
+      "close": "a7e5198c219391e6e5d0521ba7296fdd7c7df845b5f01c0ddb203a68ff0ac92a",
+      "finalize": "9f899f856d94aed6fba1c0a5d457863ab41aa2400a66bd8b5b7a14b6a81b839f",
+      "claim": "be13775d0812477c984225a0b79923d109adec4a8c96d2fe254614eff7f806c1",
+      "sweep": "4b240b1268ea4aeaaa5ed001bc26992ea6627ccd1251935c8905b2aed5e2a542"
     }
   }
 }

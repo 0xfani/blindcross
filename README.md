@@ -88,16 +88,16 @@ BlindCross removes the precondition:
 - **Contracts** — Solidity 0.8.27 + Foundry (`via_ir`): `BlindCrossSession.sol` (auction lifecycle + FHE clearing), `ConfidentialAssetToken.sol` (ERC-7984 wrapper), `ZamaBscConfig` (coprocessor / protocol IDs for chain 97). Test suite: 55/55 green (`forge test`).
 - **Frontend** — React 18 + Vite 5 + Tailwind + motion; wallet-mode over injected EIP-1193 (MetaMask etc.); client-side encryption via `@zama-fhe/sdk`; reduced-motion-aware animations.
 
-## Contracts — deployment #5 (BSC Testnet, chain 97)
+## Contracts — deployment #6 (BSC Testnet, chain 97)
 
 | Contract | Address |
 |---|---|
-| BlindCrossSession | [`0x7f3E9c5AC2C3c61aD1Bb3b7609D7C7b5fce776A9`](https://testnet.bscscan.com/address/0x7f3E9c5AC2C3c61aD1Bb3b7609D7C7b5fce776A9) |
-| ACME (confidential test asset) | [`0xD1394af00b1238BfE27E892c46B01cC3575505Bb`](https://testnet.bscscan.com/address/0xD1394af00b1238BfE27E892c46B01cC3575505Bb) |
+| BlindCrossSession | [`0x3b49E1D94e551f617f76F8B08Ddfd16a2b0DD1A7`](https://testnet.bscscan.com/address/0x3b49E1D94e551f617f76F8B08Ddfd16a2b0DD1A7) |
+| ACME (confidential test asset) | [`0x1DcEAC5fD8A563fC400932d36524EccDB5992d3f`](https://testnet.bscscan.com/address/0x1DcEAC5fD8A563fC400932d36524EccDB5992d3f) |
 | cUSDCMock (confidential cash) | [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) |
 | USDCMock (underlying) | [`0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc`](https://testnet.bscscan.com/address/0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc) |
 
-Deployment #4 is superseded (session `0x9CC84EEe67cA4aBA53D672403c00d209ea79A9ad`, ACME `0x41fF848B175AC8D12646AE32D2353189198B5127`). Its source, receipts and verifier are at commit `93248556f9b8a2ddf34f6f584c5204a20a10b703`. The Sandbox keeps the separate #3 dataset.
+Deployment #5 is superseded (session `0x7f3E9c5AC2C3c61aD1Bb3b7609D7C7b5fce776A9`, ACME `0xD1394af00b1238BfE27E892c46B01cC3575505Bb`). Its source, receipts and verifier are at commit `60fd1ce3e5298e6495e7ab384bbbe2249e249f80`. The Sandbox keeps the separate #3 dataset.
 
 ## Run it
 
@@ -128,7 +128,7 @@ On-chain demo/lifecycle scripts live in `scripts/` (see each script header for i
 
 The optional bridge and wallet lifecycle accept `KEYFILE` pointing to a restricted demo key file outside the checkout (default: `/home/boa/blindcross/.demo-wallet.key`). Use a disposable testnet wallet. Set `BRIDGE_TOKEN` or copy the one-time startup token privately. Send `Authorization: Bearer <token>` on every POST to `/rpc`. The default browser origins are localhost and 127.0.0.1 on Vite ports 5173 and 4173. Destinations default to the four contracts above. Comma-separated `ALLOWED_ORIGINS` and `ALLOWED_TX_TO` replace those lists. Native value is refused by default (`BRIDGE_MAX_VALUE_WEI`, default 0); a raised cap still requires the amount plus worst-case gas to fit the wallet balance. Request bodies are capped at 64 KiB and `GET /addr` requires an allowed browser origin. Only trust clients you would let sign transactions. Run `node --test scripts/demo-wallet-bridge.test.mjs frontend/test/auction.test.mjs` with both dependency trees installed.
 
-The release run used `node --env-file=.env scripts/lifecycle-deploy5.mjs` with the ACME owner as maker, not the bridge wallet. **This broadcasts on chain 97**, grants ten-minute operator approvals and saves a per-contract journal in `cache/`. The runner needs Linux `flock` and Node with file flush support. Keep the journal to resume the same run; do not clear the cache or run `forge clean` mid-run. If a pending hash cannot be confirmed, reconcile it with the sender nonce on-chain before doing anything else. Test recovery offline with `node --test scripts/lifecycle-deploy5.test.mjs`. For read-only checks use the verifier below instead.
+The release run used `node --env-file=.env scripts/lifecycle-deploy6.mjs` with the ACME owner as maker, not the bridge wallet. **This broadcasts on chain 97**, grants ten-minute operator approvals and saves a per-contract journal in `cache/`. The runner needs Linux `flock` and Node with file flush support. Keep the journal to resume the same run; do not clear the cache or run `forge clean` mid-run. If a pending hash cannot be confirmed, reconcile it with the sender nonce on-chain before doing anything else. Test recovery offline with `node --test scripts/lifecycle-deploy6.test.mjs`. For read-only checks use the verifier below instead.
 
 ## Demo flow (local UI)
 
@@ -137,29 +137,29 @@ The release run used `node --env-file=.env scripts/lifecycle-deploy5.mjs` with t
 3. Use **Shield** to fund the cash leg. Select a tick, switch to **Orders**, review the encrypted preview and submit. Cancel/Edit require the upgraded contract.
 4. After expiry, close the session and finalize from the aggregate proof. Claim non-cancelled orders after clearing, including refunds on unfilled orders.
 
-## Verified on-chain run — deployment #5, 20 Dec 2026
+## Verified on-chain run — deployment #6, 20 Dec 2026
 
 Session **#1** opened for two minutes. Order **#0** was cancelled and **#1** was submitted by the same maker. After close, the verified aggregates showed only one sell lot at tick 3. With no buyer, matched volume was zero. The replacement was claimed, the session settled and the creator swept once. A second sweep reverted with `AlreadySwept` in a read-only call; there is no second sweep transaction. The two-creator isolation and third-cancellation rejection are Foundry tests, not additional live transactions.
 
-All receipts below returned status **1**. Hashes are displayed as 64 hex digits without the `0x` prefix. The block column provides a second route to each transaction. For RPC use, prepend `0x` as in `scripts/verify-deploy5.mjs`.
+All receipts below returned status **1**. Hashes are displayed as 64 hex digits without the `0x` prefix. The block column provides a second route to each transaction. For RPC use, prepend `0x` as in `scripts/verify-deploy6.mjs`.
 
 | Action | BscScan block | Transaction hash |
 |---|---:|---|
-| Deploy ACME | [149546769](https://testnet.bscscan.com/txs?block=149546769) | [`f539bddc1fbb49adbd7f40979c6ba1f9d52d88f4015623d7d8c808770046af35`](https://testnet.bscscan.com/tx/f539bddc1fbb49adbd7f40979c6ba1f9d52d88f4015623d7d8c808770046af35) |
-| Deploy BlindCrossSession | [149546777](https://testnet.bscscan.com/txs?block=149546777) | [`d0406c953289318a4a2d9f18b764dd1b2be6a2d07f14b7d6ff7ce7ebb3d79628`](https://testnet.bscscan.com/tx/d0406c953289318a4a2d9f18b764dd1b2be6a2d07f14b7d6ff7ce7ebb3d79628) |
-| Mint test ACME | [149546827](https://testnet.bscscan.com/txs?block=149546827) | [`c1995770b9960d14f2992a14fb389ea27d2b251f96f9dd0ac5a24722dd46249e`](https://testnet.bscscan.com/tx/c1995770b9960d14f2992a14fb389ea27d2b251f96f9dd0ac5a24722dd46249e) |
-| Open session #1 | [149546834](https://testnet.bscscan.com/txs?block=149546834) | [`fb792d65cc671f2a5ce49fb1a68bfa163eec48893e962b99b5e866f6f3a3f7d5`](https://testnet.bscscan.com/tx/fb792d65cc671f2a5ce49fb1a68bfa163eec48893e962b99b5e866f6f3a3f7d5) |
-| Set ACME operator | [149546842](https://testnet.bscscan.com/txs?block=149546842) | [`fdcd3b08e37dada922451acb315824b9a8fa88df95fc3637faa147a0b9a435fa`](https://testnet.bscscan.com/tx/fdcd3b08e37dada922451acb315824b9a8fa88df95fc3637faa147a0b9a435fa) |
-| Set cUSDCMock operator | [149546847](https://testnet.bscscan.com/txs?block=149546847) | [`2db5ddf52af8c29aeeccd0a7f20605754c6f3622f35d1b94e0d44d84d1cdcecb`](https://testnet.bscscan.com/tx/2db5ddf52af8c29aeeccd0a7f20605754c6f3622f35d1b94e0d44d84d1cdcecb) |
-| Submit order #0 | [149546853](https://testnet.bscscan.com/txs?block=149546853) | [`6f7ca382ec50322ad65fbe4108e88dd41dfbaf62aeaa535a6b4ecfb90375a58f`](https://testnet.bscscan.com/tx/6f7ca382ec50322ad65fbe4108e88dd41dfbaf62aeaa535a6b4ecfb90375a58f) |
-| Cancel order #0 | [149546858](https://testnet.bscscan.com/txs?block=149546858) | [`f1abb91f6af1a25f76b70d6cbb161e903b2ffd94a4229eadec1a670b1f4d5937`](https://testnet.bscscan.com/tx/f1abb91f6af1a25f76b70d6cbb161e903b2ffd94a4229eadec1a670b1f4d5937) |
-| Submit replacement #1 | [149546864](https://testnet.bscscan.com/txs?block=149546864) | [`05fbaebaafd2e4dc9b514e20d79bf178a2774eb2b8fc081a48ecfcbc54733e68`](https://testnet.bscscan.com/tx/05fbaebaafd2e4dc9b514e20d79bf178a2774eb2b8fc081a48ecfcbc54733e68) |
-| Close | [149547113](https://testnet.bscscan.com/txs?block=149547113) | [`36fbf79dc4e27318d34128badec6ed8d7deca8564ed87fb2556264241bb7990b`](https://testnet.bscscan.com/tx/36fbf79dc4e27318d34128badec6ed8d7deca8564ed87fb2556264241bb7990b) |
-| Finalize clearing | [149547129](https://testnet.bscscan.com/txs?block=149547129) | [`e144a2ccee8eeb4a03e422a4b20c71ed83b22db41ee83a1fbdf02f4670e494e1`](https://testnet.bscscan.com/tx/e144a2ccee8eeb4a03e422a4b20c71ed83b22db41ee83a1fbdf02f4670e494e1) |
-| Claim order #1 | [149547135](https://testnet.bscscan.com/txs?block=149547135) | [`1cb2acf82a994edc31dc6ac4178a0986af0088f4bccafc1aa4568f26d4b2d805`](https://testnet.bscscan.com/tx/1cb2acf82a994edc31dc6ac4178a0986af0088f4bccafc1aa4568f26d4b2d805) |
-| Sweep residual | [149547218](https://testnet.bscscan.com/txs?block=149547218) | [`f028c5ac7252c22eacf6212f8ed2fea39b7c4acf4f9cd6bf244144344a5cba34`](https://testnet.bscscan.com/tx/f028c5ac7252c22eacf6212f8ed2fea39b7c4acf4f9cd6bf244144344a5cba34) |
+| Deploy ACME | [149565206](https://testnet.bscscan.com/txs?block=149565206) | [`c193776a0498d970f1197236cb8d3cc36b043b962f1db16676d118383da13ceb`](https://testnet.bscscan.com/tx/c193776a0498d970f1197236cb8d3cc36b043b962f1db16676d118383da13ceb) |
+| Deploy BlindCrossSession | [149565226](https://testnet.bscscan.com/txs?block=149565226) | [`c247e082d0ff3fbc0b856c43babc2cdd22265dd479f8edc3546da320f03131ca`](https://testnet.bscscan.com/tx/c247e082d0ff3fbc0b856c43babc2cdd22265dd479f8edc3546da320f03131ca) |
+| Mint test ACME | [149565388](https://testnet.bscscan.com/txs?block=149565388) | [`4b2814790abe0cc234a681888a8019d4093c4397deb73458f4e023811bc22311`](https://testnet.bscscan.com/tx/4b2814790abe0cc234a681888a8019d4093c4397deb73458f4e023811bc22311) |
+| Open session #1 | [149565393](https://testnet.bscscan.com/txs?block=149565393) | [`62870816e7608f6af200b2ca64d33b1754ae4e21207386c2bff4121f631e45fc`](https://testnet.bscscan.com/tx/62870816e7608f6af200b2ca64d33b1754ae4e21207386c2bff4121f631e45fc) |
+| Set ACME operator | [149565398](https://testnet.bscscan.com/txs?block=149565398) | [`5979b61848484348316be630edbf42ae367a49095945807041b172a0245eaa41`](https://testnet.bscscan.com/tx/5979b61848484348316be630edbf42ae367a49095945807041b172a0245eaa41) |
+| Set cUSDCMock operator | [149565403](https://testnet.bscscan.com/txs?block=149565403) | [`9fd02f8a55bc5bb0dedecc0bb9b883fd6e906315e9bca4491883bf47c11b4181`](https://testnet.bscscan.com/tx/9fd02f8a55bc5bb0dedecc0bb9b883fd6e906315e9bca4491883bf47c11b4181) |
+| Submit order #0 | [149565409](https://testnet.bscscan.com/txs?block=149565409) | [`0bcc51f50efafe94cf57c6bec703496eba8e4bf7f8ed7b307ef1708f63355e5a`](https://testnet.bscscan.com/tx/0bcc51f50efafe94cf57c6bec703496eba8e4bf7f8ed7b307ef1708f63355e5a) |
+| Cancel order #0 | [149565414](https://testnet.bscscan.com/txs?block=149565414) | [`b6224695b41fe789f5dbeac64f1a489f5df6146bba86f8f6e7c761bcfa00f858`](https://testnet.bscscan.com/tx/b6224695b41fe789f5dbeac64f1a489f5df6146bba86f8f6e7c761bcfa00f858) |
+| Submit replacement #1 | [149565420](https://testnet.bscscan.com/txs?block=149565420) | [`12df452aaf582c0abefe8706d513df9eb8689e55860e09993103bbb5a45517fe`](https://testnet.bscscan.com/tx/12df452aaf582c0abefe8706d513df9eb8689e55860e09993103bbb5a45517fe) |
+| Close | [149565673](https://testnet.bscscan.com/txs?block=149565673) | [`a7e5198c219391e6e5d0521ba7296fdd7c7df845b5f01c0ddb203a68ff0ac92a`](https://testnet.bscscan.com/tx/a7e5198c219391e6e5d0521ba7296fdd7c7df845b5f01c0ddb203a68ff0ac92a) |
+| Finalize clearing | [149565692](https://testnet.bscscan.com/txs?block=149565692) | [`9f899f856d94aed6fba1c0a5d457863ab41aa2400a66bd8b5b7a14b6a81b839f`](https://testnet.bscscan.com/tx/9f899f856d94aed6fba1c0a5d457863ab41aa2400a66bd8b5b7a14b6a81b839f) |
+| Claim order #1 | [149565697](https://testnet.bscscan.com/txs?block=149565697) | [`be13775d0812477c984225a0b79923d109adec4a8c96d2fe254614eff7f806c1`](https://testnet.bscscan.com/tx/be13775d0812477c984225a0b79923d109adec4a8c96d2fe254614eff7f806c1) |
+| Sweep residual | [149565789](https://testnet.bscscan.com/txs?block=149565789) | [`4b240b1268ea4aeaaa5ed001bc26992ea6627ccd1251935c8905b2aed5e2a542`](https://testnet.bscscan.com/tx/4b240b1268ea4aeaaa5ed001bc26992ea6627ccd1251935c8905b2aed5e2a542) |
 
-From the repository root, run `npm ci`, `forge build` and `node scripts/verify-deploy5.mjs` to check the compiled runtime bytecode, deployment files, README references, receipts, events and settled state. No signer is required for this check. The Sandbox archive is from deployment #3, not evidence for #5.
+From the repository root, run `npm ci`, `forge build` and `node scripts/verify-deploy6.mjs` to check the compiled runtime bytecode, deployment files, README references, receipts, events and settled state. No signer is required for this check. The Sandbox archive is from deployment #3, not evidence for #6.
 
 ## Threat model summary
 
