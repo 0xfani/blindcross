@@ -46,9 +46,17 @@ async function start(t, overrides = {}) {
 
 test("KEYFILE selects the disposable wallet on a loopback port", async (t) => {
   const { url, address } = await start(t);
-  assert.deepEqual(await (await fetch(`${url}/addr`)).json(), { address });
+  const addrResponse = await fetch(`${url}/addr`, { headers: { Origin: "http://localhost:5173" } });
+  assert.deepEqual(await addrResponse.json(), { address });
 });
 const auth = { Authorization: `Bearer ${token}` };
+test("/addr requires an allowed browser origin", async (t) => {
+  const { url } = await start(t);
+  assert.equal((await fetch(`${url}/addr`)).status, 403);
+  assert.equal((await fetch(`${url}/addr`, { headers: { Origin: "https://evil.test" } })).status, 403);
+  assert.equal((await fetch(`${url}/addr`, { headers: { Origin: "http://localhost:4173" } })).status, 200);
+});
+
 test("POST /rpc requires the configured bearer token even for reads", async (t) => {
   const { rpc, lines } = await start(t);
   assert.ok(!lines.join("").includes(token));
@@ -161,6 +169,14 @@ test("passthrough cannot relay unguarded write methods", async (t) => {
     const response = await rpc(auth, { method });
     assert.equal((await response.json()).error.code, -32601);
   }
+});
+
+test("oversized JSON-RPC bodies are rejected without parsing", async (t) => {
+  const { rpc } = await start(t);
+  const response = await rpc(auth, { method: "eth_call", params: ["x".repeat(70 * 1024)] });
+  assert.equal(response.status, 413);
+  // The bridge keeps serving small requests afterwards.
+  assert.equal((await (await rpc(auth, { method: "eth_chainId" })).json()).result, "0x61");
 });
 
 test("invalid JSON-RPC envelopes do not terminate the bridge", async (t) => {

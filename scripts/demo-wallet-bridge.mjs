@@ -82,6 +82,8 @@ const origins = new Set(csv(process.env.ALLOWED_ORIGINS) ?? [
 const { contracts } = JSON.parse(readFileSync(new URL("../deployments.json", import.meta.url), "utf8"));
 const destinations = csv(process.env.ALLOWED_TX_TO) ?? Object.values(contracts);
 const targets = new Set(destinations.map(address => ethers.getAddress(address).toLowerCase()));
+// JSON-RPC bodies for this bridge are at most a few KB; cap to bound memory.
+const MAX_BODY_BYTES = 64 * 1024;
 const server = createServer(async (req, res) => {
   const { origin } = req.headers;
   res.setHeader("Vary", "Origin");
@@ -94,6 +96,8 @@ const server = createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
   if (req.method === "GET" && req.url === "/addr") {
+    // Semi-public address, but only an allowed browser origin may read it.
+    if (origin === undefined) { res.writeHead(403); return res.end(); }
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ address: demo.address }));
     return;
@@ -105,7 +109,15 @@ const server = createServer(async (req, res) => {
     return res.end();
   }
   let body = "";
-  for await (const c of req) body += c;
+  let bodyBytes = 0;
+  for await (const c of req) {
+    bodyBytes += Buffer.byteLength(c);
+    if (bodyBytes <= MAX_BODY_BYTES) body += c;
+  }
+  if (bodyBytes > MAX_BODY_BYTES) {
+    res.writeHead(413, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ jsonrpc: "2.0", id: 0, error: { code: -32600, message: "request body too large" } }));
+  }
   let reqJson;
   try { reqJson = JSON.parse(body); } catch {
     res.writeHead(200, { "Content-Type": "application/json" });
