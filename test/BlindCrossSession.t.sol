@@ -660,11 +660,18 @@ contract BlindCrossSessionTest is TestFhevm {
         assertEq(_phase(sid), 3);
     }
 
-    function test_finalize_emptySession_reverts() public {
+    function test_finalize_emptySession_settlesTerminal() public {
         uint256 sid = _open();
         _close(sid);
-        vm.expectRevert(BlindCrossSession.SessionEmpty.selector);
+        // An orderless book has nothing to clear: finalize straight to the
+        // terminal phase, then the creator's one-time sweep becomes possible.
         session.finalizeClearing(sid, new bytes(0), new bytes(0));
+        assertEq(_phase(sid), 3);
+        vm.prank(creator.addr);
+        session.sweepResidual(sid);
+        vm.prank(creator.addr);
+        vm.expectRevert(BlindCrossSession.AlreadySwept.selector);
+        session.sweepResidual(sid);
     }
 
     function test_finalize_garbageInputs_revert() public {

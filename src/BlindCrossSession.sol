@@ -330,7 +330,7 @@ contract BlindCrossSession is ZamaBscConfig {
     /// @notice Permissionless (Zaku/VeilBid precedent). After this call the
     ///         bucket handles are publicly decryptable via KMS — the clearing
     ///         INPUTS are revealed; nobody can decrypt individual orders.
-    function closeSession(uint256 sessionId) external {
+    function closeSession(uint256 sessionId) external nonReentrant {
         Session storage s = _sessions[sessionId];
         if (s.creator == address(0)) revert SessionNotFound(sessionId);
         if (s.phase != Phase.Open) revert InvalidPhase(uint8(s.phase));
@@ -349,16 +349,25 @@ contract BlindCrossSession is ZamaBscConfig {
     /// @notice Anyone may finalize. The KMS decryption proof over the bucket
     ///         handles is verified on-chain (FHE.checkSignatures), then the
     ///         clearing is recomputed in plaintext from the VERIFIED inputs.
+    ///         A session without orders skips straight to the terminal phase.
     /// @param abiEncodedCleartexts  KMS cleartexts: one 32-byte word per bucket
     ///        handle, in _bucketHandles() order (buy/sell per tick, non-zero only).
     /// @param decryptionProof       KMS signature bundle from the relayer.
     function finalizeClearing(uint256 sessionId, bytes calldata abiEncodedCleartexts, bytes calldata decryptionProof)
         external
+        nonReentrant
     {
         Session storage s = _sessions[sessionId];
         if (s.creator == address(0)) revert SessionNotFound(sessionId);
         if (s.phase != Phase.Closed) revert InvalidPhase(uint8(s.phase));
-        if (s.orders.length == 0) revert SessionEmpty();
+        if (s.orders.length == 0) {
+            // An orderless book has nothing to clear. Move it to the same
+            // terminal phase so a stale empty session cannot block the
+            // creator's one-time residual sweep forever.
+            s.phase = Phase.Settled;
+            emit ClearingFinalized(sessionId, 0, 0, 0, 0, 0, 0, 0);
+            return;
+        }
 
         bytes32[] memory handles = _bucketHandles(s);
         FHE.checkSignatures(handles, abiEncodedCleartexts, decryptionProof);
@@ -484,7 +493,9 @@ contract BlindCrossSession is ZamaBscConfig {
         if (s.phase != Phase.Settled) revert InvalidPhase(uint8(s.phase));
         if (s.swept) revert AlreadySwept();
         s.swept = true;
-        _pay(s, msg.sender, s.assetEscrow, s.cashEscrow);
+        // An orderless book never took a deposit, so its escrow handles were
+        // never initialized; there is no residual to transfer.
+        if (s.orders.length != 0) _pay(s, msg.sender, s.assetEscrow, s.cashEscrow);
 
         emit ResidualSwept(sessionId);
     }

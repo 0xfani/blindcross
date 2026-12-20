@@ -59,6 +59,7 @@ export function useAuction(wallet: WalletState | null) {
   const [now, setNow] = useState(Date.now);
   const runSeq = useRef(0);
   const refreshSeq = useRef(0);
+  const running = useRef(false);
   const selected = useRef<number | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -74,14 +75,19 @@ export function useAuction(wallet: WalletState | null) {
   function record(label: string, r: { hash: string; gasUsed?: string | null }) {
     setReceipts(rows => [{ label, tx: r.hash, gasUsed: r.gasUsed, timestamp: Math.floor(Date.now()/1000) }, ...rows]);
   }
-  async function run(label: string, task: () => Promise<void>) {
-    if (busy) return;
+  async function run(label: string, task: () => Promise<void>, exclusive = false) {
+    // busy is render-time state; the ref closes the same-tick gap where two
+    // invocations pass the gate before React re-renders. Read-only runs stay
+    // concurrent (runSeq/refreshSeq discard stale results); mutating runs are
+    // exclusive so a double tap can never broadcast twice.
+    if (busy || (exclusive && running.current)) return;
+    if (exclusive) running.current = true;
     const request = ++runSeq.current;
     setError(null);
     setStage(label);
     try { await task(); }
     catch { if (request === runSeq.current) setError("Could not complete the request. Check wallet activity and refresh before retrying."); }
-    finally { if (request === runSeq.current) setStage(null); }
+    finally { if (request === runSeq.current) setStage(null); if (exclusive) running.current = false; }
   }
   async function refresh(id: number, select = false) {
     // A transaction may finish after the user has selected another session.
@@ -138,14 +144,14 @@ export function useAuction(wallet: WalletState | null) {
       record("Open session", r);
       if (r.sid < 1) throw new Error("Missing session ID");
       if (selected.current === sid) await refresh(r.sid, true);
-    });
+    }, true);
   }
   function close() {
     return run("Closing session…", async () => {
       if (!wallet || !sid || info?.phase !== 0 || open) return;
       record("Close session", await closeSessionTx(wallet.signer, sid));
       await refresh(sid);
-    });
+    }, true);
   }
   function reveal(finalize: boolean) {
     return run("Decrypting public aggregates…", async () => {
@@ -168,7 +174,7 @@ export function useAuction(wallet: WalletState | null) {
       const after = await readSessionInfo(sid);
       if (after.phase >= 2) setMatched(Number(cl.tStar) === after.clearingTick && cl.price === after.clearingPrice &&
         cl.volume === after.clearedVolume && cl.bpsBuy === after.fillBpsBuy && cl.bpsSell === after.fillBpsSell);
-    });
+    }, true);
   }
   function submit(side: Draft["side"], tick: number, lots: bigint) {
     return run("Checking token operators…", async () => {
@@ -194,7 +200,7 @@ export function useAuction(wallet: WalletState | null) {
         }
       }
       await refresh(sid);
-    });
+    }, true);
   }
   function cancel(order: Order, afterCancel?: (draft?: Draft) => void) {
     return run("Cancelling order…", async () => {
@@ -210,14 +216,14 @@ export function useAuction(wallet: WalletState | null) {
         afterCancel(draft);
       }
       await refresh(sid);
-    });
+    }, true);
   }
   function claim(order: Order) {
     return run("Claiming settlement…", async () => {
       if (!wallet || !sid || info?.phase !== 2 || active !== order) return;
       record(`Claim #${order.id}`, await claimOrderTx(wallet.signer, sid, order.id));
       await refresh(sid);
-    });
+    }, true);
   }
   // A claim alone proves nothing about execution. Check the maker's accepted
   // (not requested) size privately, then mirror the contract's integer rounding.

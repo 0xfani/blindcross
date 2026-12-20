@@ -77,6 +77,25 @@ test('late session reads cannot overwrite a newer selection', async () => {
   assert.equal(render().info.id, 2);
   assert.deepEqual(render().handles, [2]);
 });
+
+test('exclusive runs cannot double-execute within the same tick', async () => {
+  const slow = Promise.withResolvers();
+  let count = 0;
+  const render = auction({});
+  const a = render();
+  const first = a.run("one", async () => { count++; await slow.promise; }, true);
+  await a.run("two", async () => { count++; }, true);
+  assert.equal(count, 1);
+  // Non-exclusive runs stay concurrent even while an exclusive run is in flight.
+  await a.run("read", async () => { count++; });
+  assert.equal(count, 2);
+  slow.resolve();
+  await first;
+  // After the exclusive run finishes, the next exclusive run proceeds.
+  await a.run("three", async () => { count++; }, true);
+  assert.equal(count, 3);
+});
+
 async function verifySell(size, price) {
   const render = auction({ readSessionInfo: async () => ({
     ...pair, phase: 2, clearingTick: 1, clearingPrice: price, clearedVolume: 1n, fillBpsSell: 2500n,
