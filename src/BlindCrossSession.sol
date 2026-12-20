@@ -117,6 +117,16 @@ contract BlindCrossSession is ZamaBscConfig {
     error NotSessionCreator();
     error CancelLimitReached();
     error AlreadySwept();
+    error ReentrantCall();
+
+    bool private _entered;
+
+    modifier nonReentrant() {
+        if (_entered) revert ReentrantCall();
+        _entered = true;
+        _;
+        _entered = false;
+    }
 
     // ---------------------------------------------------------------- events
 
@@ -186,7 +196,7 @@ contract BlindCrossSession is ZamaBscConfig {
         externalEuint8 extTick,
         externalEuint64 extSize,
         bytes calldata inputProof
-    ) external {
+    ) external nonReentrant {
         Session storage s = _sessions[sessionId];
         if (s.creator == address(0)) revert SessionNotFound(sessionId);
         if (s.phase != Phase.Open) revert InvalidPhase(uint8(s.phase));
@@ -262,13 +272,11 @@ contract BlindCrossSession is ZamaBscConfig {
         s.hasOrdered[msg.sender] = true;
 
         FHE.allowThis(side);
-        FHE.allowThis(tick);
-        FHE.allowThis(size);
         FHE.allowThis(safeTick); // stored in the order; claimOrder reads o.tick cross-tx
         FHE.allowThis(acceptedSize);
         FHE.allowThis(acceptedDeposit);
         FHE.allow(side, msg.sender);
-        FHE.allow(tick, msg.sender);
+        FHE.allow(safeTick, msg.sender);
         FHE.allow(size, msg.sender);
         FHE.allow(acceptedSize, msg.sender);
         FHE.allow(acceptedDeposit, msg.sender);
@@ -277,7 +285,7 @@ contract BlindCrossSession is ZamaBscConfig {
     }
 
     /// @notice Withdraw an open order without revealing its side, tick or size.
-    function cancelOrder(uint256 sessionId, uint256 orderId) external {
+    function cancelOrder(uint256 sessionId, uint256 orderId) external nonReentrant {
         Session storage s = _sessions[sessionId];
         if (s.creator == address(0)) revert SessionNotFound(sessionId);
         if (s.phase != Phase.Open) revert InvalidPhase(uint8(s.phase));
@@ -397,7 +405,7 @@ contract BlindCrossSession is ZamaBscConfig {
 
     /// @notice Maker-only. Branchless pro-rata fill at the uniform clearing
     ///         price; payouts via ERC-7984 confidential transfers.
-    function claimOrder(uint256 sessionId, uint256 orderId) external {
+    function claimOrder(uint256 sessionId, uint256 orderId) external nonReentrant {
         Session storage s = _sessions[sessionId];
         if (s.creator == address(0)) revert SessionNotFound(sessionId);
         if (s.phase != Phase.Cleared) revert InvalidPhase(uint8(s.phase));
@@ -469,8 +477,9 @@ contract BlindCrossSession is ZamaBscConfig {
 
     /// @notice Creator-only, after every order has been claimed or cancelled (phase Settled).
     ///         Transfers only this book's rounding residual, once, even when zero.
-    function sweepResidual(uint256 sessionId) external {
+    function sweepResidual(uint256 sessionId) external nonReentrant {
         Session storage s = _sessions[sessionId];
+        if (s.creator == address(0)) revert SessionNotFound(sessionId);
         if (s.creator != msg.sender) revert NotSessionCreator();
         if (s.phase != Phase.Settled) revert InvalidPhase(uint8(s.phase));
         if (s.swept) revert AlreadySwept();
@@ -560,7 +569,9 @@ contract BlindCrossSession is ZamaBscConfig {
     ///         then sell (if non-zero). Deterministic — clients rebuild the
     ///         same list from storage to request the right KMS decryption.
     function bucketHandles(uint256 sessionId) external view returns (bytes32[] memory) {
-        return _bucketHandles(_sessions[sessionId]);
+        Session storage s = _sessions[sessionId];
+        if (s.creator == address(0)) revert SessionNotFound(sessionId);
+        return _bucketHandles(s);
     }
 
     function _bucketHandles(Session storage s) private view returns (bytes32[] memory) {
@@ -627,6 +638,7 @@ contract BlindCrossSession is ZamaBscConfig {
         returns (address maker, euint8 tick, euint64 size, euint64 deposit, bool claimed, bool cancelled)
     {
         Session storage s = _sessions[sessionId];
+        if (s.creator == address(0)) revert SessionNotFound(sessionId);
         if (orderId >= s.orders.length) revert OrderNotFound(orderId);
         Order storage o = s.orders[orderId];
         return (o.maker, o.tick, o.size, o.deposit, o.claimed, o.cancelled);

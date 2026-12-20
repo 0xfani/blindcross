@@ -8,6 +8,8 @@ dependencies
 e2e-report.json
 wallet-lifecycle-report.json
 wallet-lifecycle-txs.json
+wallet-lifecycle-txs-0x*.json
+.demo-wallet.key
 
 # Frontend (Vite) build artifacts
 frontend/dist

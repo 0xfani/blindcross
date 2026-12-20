@@ -64,6 +64,8 @@ export async function encryptOrder(
 
 export interface DecryptedBuckets {
   handles: string[];
+  buys: bigint[];
+  sells: bigint[];
   clearValues: Record<string, bigint>;
   decryptionProof: string;
 }
@@ -72,7 +74,11 @@ export interface DecryptedBuckets {
 // No wallet rights needed — same path the E2E run used to verify clearing.
 export async function decryptBuckets(sdk: ZamaSDK, sessionId: number): Promise<DecryptedBuckets> {
   const ro = new ethers.Contract(SESSION_ADDR, sessionAbi as any, rpcProvider);
-  const handles = ((await ro.bucketHandles(sessionId)) as string[]) as `0x${string}`[];
+  // Proof order omits uninitialized buckets. Only getBuckets preserves tick positions.
+  const [handles, [buy, sell]] = await Promise.all([
+    ro.bucketHandles(sessionId) as Promise<`0x${string}`[]>,
+    ro.getBuckets(sessionId) as Promise<[string[], string[]]>,
+  ]);
   const dec = (await sdk.decryption.decryptPublicValues(handles)) as {
     clearValues?: Record<string, unknown>;
     decryptionProof?: unknown;
@@ -81,7 +87,14 @@ export async function decryptBuckets(sdk: ZamaSDK, sessionId: number): Promise<D
   for (const [k, v] of Object.entries(dec.clearValues ?? {})) {
     clearValues[k.toLowerCase()] = typeof v === "bigint" ? v : BigInt(String(v));
   }
-  return { handles, clearValues, decryptionProof: toHex(dec.decryptionProof) };
+  function value(handle: string): bigint {
+    if (handle === ethers.ZeroHash) return 0n;
+    const amount = clearValues[handle.toLowerCase()];
+    if (amount === undefined) throw new Error(`Missing aggregate for ${handle}`);
+    return amount;
+  }
+  return { handles, clearValues, buys: buy.map(value), sells: sell.map(value),
+    decryptionProof: toHex(dec.decryptionProof) };
 }
 
 /** ERC-7984 operator approval — BlindCrossSession.submitOrder reverts
@@ -104,6 +117,7 @@ export async function ensureOperator(
     const c = new ethers.Contract(token, frag as any, signer);
     const ok = (await (c as any).isOperator(me, SESSION_ADDR)) as boolean;
     if (!ok) {
+      // Maximum expiry is for testnet only; production approvals should be time-limited.
       const tx = await (c as any).setOperator(SESSION_ADDR, 2n ** 48n - 1n);
       const rc = await tx.wait();
       if (!rc || rc.status !== 1) throw new Error(`setOperator reverted: ${tx.hash}`);
@@ -158,24 +172,6 @@ export const finalizeClearingTx = (
 
 export const claimOrderTx = (signer: ethers.Signer, sid: number, idx: number) =>
   sendAndWait(signer, "claimOrder", [sid, idx]);
-
-// Map the interleaved handle order ([buy_t0, sell_t0, buy_t1, sell_t1, …] —
-// verified against session #3's 16 buckets) to per-tick arrays for
-// computeClearing (lib/clearing.ts).
-export function decryptedToArrays(
-  handles: string[],
-  clearValues: Record<string, bigint>,
-): { buys: bigint[]; sells: bigint[] } {
-  const val = (h: string): bigint => clearValues[h.toLowerCase()] ?? clearValues[h] ?? 0n;
-  const n = handles.length >> 1;
-  const buys: bigint[] = [];
-  const sells: bigint[] = [];
-  for (let t = 0; t < n; t++) {
-    buys.push(val(handles[2 * t]));
-    sells.push(val(handles[2 * t + 1]));
-  }
-  return { buys, sells };
-}
 
 // openSession returns the new sid — sendAndWait can't carry return values,
 // so parse the SessionOpened event from the receipt (BlindCrossSession.sol:169).

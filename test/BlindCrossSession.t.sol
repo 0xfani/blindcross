@@ -1,12 +1,33 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.27;
 
+import {Vm} from "forge-std/Vm.sol";
 import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
 import {EncryptedInput} from "@fhevm/forge/LibEncryptedInput.sol";
 import {LibPlaintexts, Plaintexts} from "@fhevm/forge/LibPlaintexts.sol";
 import {BlindCrossSession} from "../src/BlindCrossSession.sol";
 import {ConfidentialAssetToken} from "../src/ConfidentialAssetToken.sol";
-import {euint64} from "encrypted-types/EncryptedTypes.sol";
+import {euint8, euint64, externalEbool, externalEuint8, externalEuint64} from "encrypted-types/EncryptedTypes.sol";
+
+contract ReentrantPaymentToken {
+    uint256 public sessionId;
+
+    function arm(uint256 sid) external {
+        sessionId = sid;
+    }
+
+    function isOperator(address, address) external pure returns (bool) {
+        return true;
+    }
+
+    function confidentialTransferFrom(address, address, euint64) external returns (euint64) {
+        // The guard must reject this callback before operator or input validation.
+        BlindCrossSession(msg.sender).submitOrder(
+            sessionId, externalEbool.wrap(0), externalEuint8.wrap(0), externalEuint64.wrap(0), ""
+        );
+        revert("unexpected successful reentry");
+    }
+}
 
 /// @notice Phase-2 tests for BlindCrossSession: lifecycle, encrypted order
 ///         binding, uniform-price clearing, deterministic pro-rata fills,
@@ -143,6 +164,72 @@ contract BlindCrossSessionTest is TestFhevm {
     }
 
     // ---------------------------------------------------- openSession params
+
+    function _rejectUnauthorizedTransfers(euint64 amount) internal {
+        // Operator approval must not confer access to the owner's ciphertexts.
+        vm.prank(alice.addr);
+        acme.setOperator(mallory.addr, type(uint48).max);
+        bytes4 unauthorized = ConfidentialAssetToken.UnauthorizedCiphertext.selector;
+        vm.startPrank(mallory.addr);
+        vm.expectRevert(unauthorized);
+        acme.confidentialTransfer(bob.addr, amount);
+        vm.expectRevert(unauthorized);
+        acme.confidentialTransferFrom(alice.addr, bob.addr, amount);
+        vm.stopPrank();
+    }
+
+    function test_transfer_rejectsAnotherHoldersBalance() public {
+        acme.mint(alice.addr, UNITS);
+        _rejectUnauthorizedTransfers(acme.confidentialBalanceOf(alice.addr));
+    }
+
+    function test_transfer_acceptsOwnBalanceButRejectsEventReplay() public {
+        acme.mint(alice.addr, UNITS);
+        euint64 balance = acme.confidentialBalanceOf(alice.addr);
+        vm.recordLogs();
+        vm.prank(alice.addr);
+        euint64 actual = acme.confidentialTransfer(bob.addr, balance);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        Vm.Log memory emitted = logs[logs.length - 1];
+        assertEq(emitted.emitter, acmeAddr);
+        assertEq(emitted.topics[0], keccak256("ConfidentialTransfer(address,address,bytes32)"));
+        euint64 amount = abi.decode(emitted.data, (euint64));
+        assertEq(euint64.unwrap(amount), euint64.unwrap(actual));
+        assertEq(_bal(acmeAddr, bob.addr, bob.key), UNITS);
+        _rejectUnauthorizedTransfers(amount);
+    }
+
+    function test_submitOrder_rejectsPaymentTokenReentry() public {
+        ReentrantPaymentToken payment = new ReentrantPaymentToken();
+        uint256 sid = session.openSession(acmeAddr, address(payment), TICKS, MIN_PRICE, STEP, 60);
+        payment.arm(sid);
+        _fundSeller(alice.addr, 1);
+        vm.expectRevert(BlindCrossSession.ReentrantCall.selector);
+        this._attemptOrder(sid, alice.addr, false, 2, 1);
+    }
+
+    function test_submitOrder_makerDecryptsStoredTick() public {
+        uint256 sid = _open();
+        _fundSeller(alice.addr, 1);
+        _order(sid, alice.addr, false, 3, 1);
+        (, euint8 tick, , , , ) = session.getOrder(sid, 0);
+        assertEq(decrypt(tick, sessionAddr, alice.key), 3);
+    }
+
+    function test_getOrder_missingSession() public {
+        vm.expectRevert(abi.encodeWithSelector(BlindCrossSession.SessionNotFound.selector, uint256(999)));
+        session.getOrder(999, 0);
+    }
+
+    function test_bucketHandles_missingSession() public {
+        vm.expectRevert(abi.encodeWithSelector(BlindCrossSession.SessionNotFound.selector, uint256(999)));
+        session.bucketHandles(999);
+    }
+
+    function test_sweepResidual_missingSession() public {
+        vm.expectRevert(abi.encodeWithSelector(BlindCrossSession.SessionNotFound.selector, uint256(999)));
+        session.sweepResidual(999);
+    }
 
     function test_openSession_storesPublicParams() public {
         uint256 sid = _open();

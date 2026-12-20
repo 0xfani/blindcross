@@ -27,6 +27,7 @@ contract ConfidentialAssetToken is ZamaBscConfig {
     mapping(address => euint64) private _balances;
     mapping(address => mapping(address => uint48)) private _operators; // holder => operator => until
 
+    error UnauthorizedCiphertext();
     error NotOwner();
     error ZeroAddress();
     error OperatorNotApproved(address holder, address operator);
@@ -72,6 +73,7 @@ contract ConfidentialAssetToken is ZamaBscConfig {
 
     /// @notice Plaintext mint (owner-only). Public supply is by design for a
     ///         demo asset token — VeilBid precedent.
+    /// @dev Testnet only: the owner must keep cumulative mints within uint64 to avoid encrypted wraparound.
     function mint(address to, uint64 amount) external onlyOwner returns (euint64) {
         if (to == address(0)) revert ZeroAddress();
         euint64 enc = FHE.asEuint64(amount);
@@ -87,11 +89,13 @@ contract ConfidentialAssetToken is ZamaBscConfig {
     // ---------------------------------------------------------- transfers
 
     function confidentialTransfer(address to, euint64 amount) external returns (euint64) {
+        if (!FHE.isSenderAllowed(amount)) revert UnauthorizedCiphertext();
         if (to == address(0)) revert ZeroAddress();
         return _transfer(msg.sender, to, amount);
     }
 
     function confidentialTransferFrom(address from, address to, euint64 amount) external returns (euint64) {
+        if (!FHE.isSenderAllowed(amount)) revert UnauthorizedCiphertext();
         if (to == address(0)) revert ZeroAddress();
         uint48 until = _operators[from][msg.sender];
         if (until == 0) revert OperatorNotApproved(from, msg.sender);
@@ -108,12 +112,10 @@ contract ConfidentialAssetToken is ZamaBscConfig {
 
         _balances[from] = FHE.sub(bal, actual);
         FHE.allowThis(_balances[from]);
-        if (from != address(0)) FHE.allow(_balances[from], from);
+        FHE.allow(_balances[from], from);
         _balances[to] = FHE.add(_balances[to], actual);
         FHE.allowThis(_balances[to]);
         FHE.allow(_balances[to], to); // holder can decrypt their own balance
-        FHE.allowThis(actual);
-        FHE.allowThis(amount);
         // The caller (e.g. BlindCrossSession) uses the returned handle right
         // away for funded-checks; a transient grant keeps it tx-scoped.
         FHE.allowTransient(actual, msg.sender);

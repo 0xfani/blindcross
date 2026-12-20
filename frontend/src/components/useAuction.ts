@@ -4,7 +4,7 @@ import { ACME_ADDR, CUSDC_MOCK, SESSION_ADDR, rpcProvider } from "../lib/chain";
 import { demo } from "../lib/demo";
 import abi from "../lib/BlindCrossSession.json";
 import { readSessionInfo, readBucketHandles, type SessionInfo } from "../lib/session";
-import { claimOrderTx, closeSessionTx, decryptBuckets, decryptedToArrays, encryptOrder,
+import { claimOrderTx, closeSessionTx, decryptBuckets, encryptOrder,
   ensureOperator, finalizeClearingTx, makeSdk, openSessionTx, submitOrderTx } from "../lib/fhe";
 import { computeClearing, packWords } from "../lib/clearing";
 import type { WalletState } from "../lib/wallet";
@@ -57,6 +57,9 @@ export function useAuction(wallet: WalletState | null) {
   const [replacement, setReplacement] = useState<{ id: number; draft?: Draft }>();
   const [fills, setFills] = useState<Record<string, boolean>>({});
   const [now, setNow] = useState(Date.now);
+  const runSeq = useRef(0);
+  const refreshSeq = useRef(0);
+  const selected = useRef<number | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -73,36 +76,51 @@ export function useAuction(wallet: WalletState | null) {
   }
   async function run(label: string, task: () => Promise<void>) {
     if (busy) return;
+    const request = ++runSeq.current;
     setError(null);
     setStage(label);
     try { await task(); }
-    catch { setError("Could not complete the request. Check wallet activity and refresh before retrying."); }
-    finally { setStage(null); }
+    catch { if (request === runSeq.current) setError("Could not complete the request. Check wallet activity and refresh before retrying."); }
+    finally { if (request === runSeq.current) setStage(null); }
   }
-  async function refresh(id: number) {
+  async function refresh(id: number, select = false) {
+    // A transaction may finish after the user has selected another session.
+    if (!mounted.current || (!select && selected.current !== id)) return;
+    const sequence = ++refreshSeq.current;
+    const current = () => mounted.current && sequence === refreshSeq.current;
+    const switched = selected.current !== id;
+    selected.current = id;
     setSid(id);
     setInfo(null);
     setOrders(null);
     setHandles(null);
     setCancellable(false);
-    if (id !== sid) { setMatched(null); setBuckets(null); setReplacement(undefined); }
-    const next = await readSessionInfo(id);
+    if (switched) { setMatched(null); setBuckets(null); setReplacement(undefined); }
+    let next: SessionInfo;
+    try { next = await readSessionInfo(id); }
+    catch (error) { if (current()) throw error; return; }
+    if (!current()) return;
     if (!same(next.asset, ACME_ADDR) || !same(next.paymentToken, CUSDC_MOCK)) {
       setError("Unsupported pair. Load an ACME / cUSDCMock session.");
       return;
     }
     setInfo(next);
     await Promise.all([
-      readBucketHandles(id).then(setHandles).catch(() => setHandles(null)),
+      readBucketHandles(id).then(result => {
+        if (current()) setHandles(result);
+      }).catch(() => { if (current()) setHandles(null); }),
       wallet && scan(id, next.orderCount, wallet.address).then(result => {
+        if (!current()) return;
         setOrders(result.orders);
         setCancellable(result.cancellable);
-      }).catch(() => setError("Order scan unavailable. Reload the session before trading.")),
+      }).catch(() => {
+        if (current()) setError("Order scan unavailable. Reload the session before trading.");
+      }),
     ]);
   }
   function load(id: number) {
     return run("Reading session…", async () => {
-      try { await refresh(id); }
+      try { await refresh(id, true); }
       catch { setError("Cannot read this session. Check the ID and testnet connection."); }
     });
   }
@@ -119,7 +137,7 @@ export function useAuction(wallet: WalletState | null) {
       const r = await openSessionTx(wallet.signer, ACME_ADDR, CUSDC_MOCK, preset.numTicks, preset.minPrice, preset.priceStep, minutes);
       record("Open session", r);
       if (r.sid < 1) throw new Error("Missing session ID");
-      await refresh(r.sid);
+      if (selected.current === sid) await refresh(r.sid, true);
     });
   }
   function close() {
@@ -134,9 +152,9 @@ export function useAuction(wallet: WalletState | null) {
       if (!sid || !info || info.phase < 1) return;
       const sdk = makeSdk(ethers.Wallet.createRandom().connect(rpcProvider));
       const dec = await decryptBuckets(sdk, sid);
-      if (dec.handles.length !== 2 * info.numTicks || dec.handles.some(h =>
-        h !== ethers.ZeroHash && dec.clearValues[h.toLowerCase()] === undefined)) throw new Error("Incomplete aggregate result");
-      const { buys, sells } = decryptedToArrays(dec.handles, dec.clearValues);
+      if (dec.buys.length !== info.numTicks || dec.sells.length !== info.numTicks)
+        throw new Error("Incomplete aggregate result");
+      const { buys, sells } = dec;
       const cl = computeClearing(info.numTicks, info.minPrice, info.priceStep, buys, sells);
       const packed = packWords(dec.handles, dec.clearValues);
       setBuckets(buys.map((buy, i) => ({ buy, sell: sells[i] })));
@@ -211,7 +229,9 @@ export function useAuction(wallet: WalletState | null) {
       const values = await makeSdk(wallet.signer).decryption.decryptValues([
         { encryptedValue: order.size, contractAddress: SESSION_ADDR },
       ]);
-      const accepted = BigInt(String(values[order.size]));
+      const size = values[order.size.toLowerCase() as `0x${string}`] ?? values[order.size];
+      if (size === undefined) throw new Error("Missing accepted size");
+      const accepted = BigInt(String(size));
       const buy = draft.side === "buy";
       const crosses = buy ? draft.tick >= info.clearingTick : draft.tick <= info.clearingTick;
       const bps = buy ? info.fillBpsBuy : info.fillBpsSell;
@@ -219,8 +239,10 @@ export function useAuction(wallet: WalletState | null) {
       if (!legacy && session.interface.hasFunction("getDemand")) {
         const [bids, asks] = await session.getDemand(sid);
         const demand = BigInt(buy ? bids : asks);
-        const units = accepted * 1_000_000n * info.clearedVolume;
-        filled = demand > 0n && (buy ? units / demand : (units + demand - 1n) / demand) > 0n;
+        // Receipts round down: buyers receive assetOut, sellers receive cashOut.
+        const unit = buy ? 1_000_000n : info.clearingPrice;
+        const payout = demand > 0n ? accepted * unit * info.clearedVolume / demand : 0n;
+        filled = payout > 0n;
       }
       setFills(prev => ({ ...prev, [k]: crosses && filled }));
     });

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { ethers } from "ethers";
 import { demo, sessionBySid } from "../lib/demo";
 import { computeClearing } from "../lib/clearing";
-import { makeSdk, decryptBuckets, decryptedToArrays } from "../lib/fhe";
+import { makeSdk, decryptBuckets } from "../lib/fhe";
 import { readBucketHandles } from "../lib/reads";
 import { RPC, SESSION_ADDR, phaseName } from "../lib/chain";
 import { fmtUtc, fmtPrice } from "../lib/format";
@@ -84,7 +84,7 @@ export function DemoSection() {
       const sdk = makeSdk(ephemeral);
       const dec = await decryptBuckets(sdk, sess.sid);
       const ms = Math.round(performance.now() - t0);
-      const { buys, sells } = decryptedToArrays(dec.handles, dec.clearValues);
+      const { buys, sells } = dec;
       const cl = computeClearing(numTicks, minPrice, priceStep, buys, sells);
       const cc = sess.contractClearing;
       const isMatch =

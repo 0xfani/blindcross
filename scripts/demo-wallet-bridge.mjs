@@ -3,20 +3,26 @@
 // Purpose: let the headless test page (and later Playwright video runs) use a
 // WRITE-capable EIP-1193 wallet without the private key ever entering the page.
 // The bridge holds the demo key server-side; the page's injected provider just
-// fetch()es /rpc on localhost. Key is NEVER logged.
+// POSTs /rpc on localhost with Authorization: Bearer <BRIDGE_TOKEN>.
+// If unset, copy the one-time startup output. Never bundle tokens in the frontend.
+// ALLOWED_ORIGINS and ALLOWED_TX_TO are comma-separated replacement lists.
 //
 // Methods: eth_requestAccounts, eth_accounts, eth_chainId, net_version,
 // wallet_switchEthereumChain, wallet_addEthereumChain, eth_sendTransaction
 // (signs with demo key + broadcasts), eth_getTransactionReceipt, and generic
 // JSON-RPC passthrough for reads (eth_call, eth_getBalance, eth_blockNumber,
 // eth_gasPrice, eth_estimateGas, eth_getTransactionCount, eth_getCode, ...).
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { ethers } from "ethers";
 
 const RPC = process.env.RPC_URL || "https://data-seed-prebsc-1-s1.bnbchain.org:8545";
+const configuredToken = process.env.BRIDGE_TOKEN?.trim();
+const token = configuredToken || randomBytes(32).toString("hex");
+const expected = Buffer.from(`Bearer ${token}`);
 const PORT = Number(process.env.BRIDGE_PORT || 8546);
-const KEYFILE = "/home/boa/blindcross/.demo-wallet.key";
+const KEYFILE = process.env.KEYFILE || "/home/boa/blindcross/.demo-wallet.key";
 
 // --- parse keyfile (token-based; JSON or "addr key" or labeled) ---
 const raw = readFileSync(KEYFILE, "utf8").trim();
@@ -37,6 +43,13 @@ const demo = new ethers.Wallet(demoKey, provider);
 if (demo.address.toLowerCase() !== demoAddress.toLowerCase())
   throw new Error("keyfile address mismatch — refusing to run");
 
+const readMethods = new Set([
+  "eth_call", "eth_estimateGas", "eth_blockNumber", "eth_feeHistory", "eth_gasPrice",
+  "eth_maxPriorityFeePerGas", "eth_getBalance", "eth_getCode", "eth_getLogs",
+  "eth_getBlockByHash", "eth_getBlockByNumber", "eth_getStorageAt", "eth_getProof",
+  "eth_getTransactionByHash", "eth_getTransactionCount", "eth_getTransactionReceipt",
+]);
+
 async function rpcForward(method, params) {
   const r = await fetch(RPC, {
     method: "POST",
@@ -48,9 +61,24 @@ async function rpcForward(method, params) {
   return j.result;
 }
 
+const csv = value => value?.split(",").map(item => item.trim()).filter(Boolean);
+const origins = new Set(csv(process.env.ALLOWED_ORIGINS) ?? [
+  "http://localhost:5173", "http://127.0.0.1:5173",
+  "http://localhost:4173", "http://127.0.0.1:4173",
+]);
+// Includes cUSDCMock and usdcMock, the frontend's CUSDC_MOCK and USDC_MOCK.
+const { contracts } = JSON.parse(readFileSync(new URL("../deployments.json", import.meta.url), "utf8"));
+const destinations = csv(process.env.ALLOWED_TX_TO) ?? Object.values(contracts);
+const targets = new Set(destinations.map(address => ethers.getAddress(address).toLowerCase()));
 const server = createServer(async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  const { origin } = req.headers;
+  res.setHeader("Vary", "Origin");
+  if (origin !== undefined && !origins.has(origin)) {
+    res.writeHead(403);
+    return res.end();
+  }
+  if (origin) res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
   if (req.method === "GET" && req.url === "/addr") {
@@ -58,7 +86,12 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify({ address: demo.address }));
     return;
   }
-  if (req.method !== "POST" || !req.url.startsWith("/rpc")) { res.writeHead(404); res.end(); return; }
+  if (req.method !== "POST" || req.url !== "/rpc") { res.writeHead(404); res.end(); return; }
+  const supplied = Buffer.from(req.headers.authorization || "");
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    res.writeHead(401, { "WWW-Authenticate": "Bearer" });
+    return res.end();
+  }
   let body = "";
   for await (const c of req) body += c;
   let reqJson;
@@ -67,10 +100,11 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify({ jsonrpc: "2.0", id: 0, error: { code: -32700, message: "parse error" } }));
     return;
   }
-  const { method, params = [], id = 0 } = reqJson;
+  const { method, params = [], id = 0 } = reqJson ?? {};
   const send = (obj) => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
   const ok = (result) => send({ jsonrpc: "2.0", id, result });
   const fail = (code, message) => send({ jsonrpc: "2.0", id, error: { code, message } });
+  if (typeof method !== "string" || !Array.isArray(params)) return fail(-32600, "invalid request");
   try {
     switch (method) {
       case "eth_requestAccounts":
@@ -85,6 +119,8 @@ const server = createServer(async (req, res) => {
         return ok(null);
       case "eth_sendTransaction": {
         const tx = params[0] || {};
+        if (typeof tx.to !== "string" || !targets.has(tx.to.toLowerCase()))
+          return fail(4100, "transaction destination not allowed");
         const from = tx.from || demo.address;
         if (from.toLowerCase() !== demo.address.toLowerCase())
           return fail(4100, "bridge only serves the demo wallet");
@@ -106,8 +142,8 @@ const server = createServer(async (req, res) => {
         console.log(`[bridge] eth_sendTransaction -> ${hash} (from ${demo.address.slice(0, 10)}…)`);
         return ok(hash);
       }
-      case "eth_getTransactionReceipt":
       default:
+        if (!readMethods.has(method)) return fail(-32601, "unsupported RPC method");
         return ok(await rpcForward(method, params));
     }
   } catch (e) {
@@ -117,5 +153,6 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`demo-wallet-bridge listening on 127.0.0.1:${PORT} for ${demo.address}`);
+  if (!configuredToken) console.log(`BRIDGE_TOKEN=${token}`);
+  console.log(`demo-wallet-bridge listening on 127.0.0.1:${server.address().port} for ${demo.address}`);
 });

@@ -33,7 +33,7 @@ const MIN_PRICE = 1_000_000n; // 1.00 cUSDC per lot (6 decimals)
 const PRICE_STEP = 100_000n; // 0.10 per tick
 const WINDOW_MIN = 3; // minutes — orders must land inside the window
 const DEN = 10_000n;
-const KEYFILE = "/home/boa/blindcross/.demo-wallet.key";
+const KEYFILE = process.env.KEYFILE || "/home/boa/blindcross/.demo-wallet.key";
 const TXFILE = `wallet-lifecycle-txs-${SESSION_ADDR}.json`;
 const PHASE = (process.env.PHASE || "fund").toLowerCase();
 if (!["fund", "open", "life"].includes(PHASE)) throw new Error("PHASE must be fund|open|life");
@@ -64,6 +64,7 @@ if (raw.startsWith("{")) {
 if (!demoKey || !demoAddress) throw new Error("keyfile parse failed (no 40-hex addr / 64-hex key found)");
 
 const provider = new ethers.JsonRpcProvider(RPC);
+if ((await provider.getNetwork()).chainId !== 97n) throw new Error("Wrong RPC chain");
 const deployer = new ethers.Wallet(pk, provider);
 const demo = new ethers.Wallet(demoKey, provider);
 if (demo.address.toLowerCase() !== demoAddress.toLowerCase())
