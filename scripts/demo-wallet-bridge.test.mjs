@@ -116,6 +116,45 @@ test("ALLOWED_TX_TO replaces default destinations", async (t) => {
   assert.equal(await checkTarget(rpc, contracts.blindCrossSession), 4100);
 });
 
+test("native value is refused by default while zero value proceeds", async (t) => {
+  const { rpc } = await start(t);
+  const over = await rpc(auth, { method: "eth_sendTransaction", params: [{ to: contracts.usdcMock, value: "1" }] });
+  const overBody = await over.json();
+  assert.equal(overBody.error.code, 4100);
+  assert.match(overBody.error.message, /BRIDGE_MAX_VALUE_WEI/);
+  // Zero passes the cap, then fails on the unreachable test RPC — never signed.
+  const zero = await rpc(auth, { method: "eth_sendTransaction", params: [{ to: contracts.usdcMock, value: "0" }] });
+  assert.equal((await zero.json()).error.code, -32603);
+});
+
+test("BRIDGE_MAX_VALUE_WEI raises the cap but not past the balance bound", async (t) => {
+  const { rpc } = await start(t, { BRIDGE_MAX_VALUE_WEI: "1000" });
+  const over = await rpc(auth, { method: "eth_sendTransaction", params: [{ to: contracts.usdcMock, value: "1001" }] });
+  assert.equal((await over.json()).error.code, 4100);
+  // Within the cap: proceeds to the unreachable RPC, so it fails there — never signed.
+  const under = await rpc(auth, { method: "eth_sendTransaction", params: [{ to: contracts.usdcMock, value: "500" }] });
+  assert.equal((await under.json()).error.code, -32603);
+});
+
+test("negative or malformed BRIDGE_MAX_VALUE_WEI refuses startup", async () => {
+  for (const bad of ["-1", "abc"]) {
+    const wallet = Wallet.createRandom();
+    const dir = mkdtempSync(join(tmpdir(), "bridge-"));
+    const keyfile = join(dir, "dummy");
+    writeFileSync(keyfile, `${wallet.address} ${wallet.privateKey}`, { mode: 0o600 });
+    const child = spawn(process.execPath, [script], {
+      env: { KEYFILE: keyfile, BRIDGE_PORT: "0", BRIDGE_TOKEN: token, RPC_URL: "http://127.0.0.1:1", BRIDGE_MAX_VALUE_WEI: bad },
+      stdio: ["ignore", "pipe", "pipe"], timeout: 10000,
+    });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    const [code] = await once(child, "close");
+    rmSync(dir, { recursive: true, force: true });
+    assert.equal(code, 2);
+    assert.match(stderr, /BRIDGE_MAX_VALUE_WEI/);
+  }
+});
+
 test("passthrough cannot relay unguarded write methods", async (t) => {
   const { rpc } = await start(t);
   for (const method of ["eth_sendRawTransaction", "personal_sendTransaction", "wallet_sendCalls"]) {

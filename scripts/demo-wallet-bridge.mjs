@@ -6,6 +6,8 @@
 // POSTs /rpc on localhost with Authorization: Bearer <BRIDGE_TOKEN>.
 // If unset, copy the one-time startup output. Never bundle tokens in the frontend.
 // ALLOWED_ORIGINS and ALLOWED_TX_TO are comma-separated replacement lists.
+// Native value is refused by default (cap BRIDGE_MAX_VALUE_WEI, default 0);
+// a raised cap still requires the amount plus worst-case gas to fit the balance.
 //
 // Methods: eth_requestAccounts, eth_accounts, eth_chainId, net_version,
 // wallet_switchEthereumChain, wallet_addEthereumChain, eth_sendTransaction
@@ -23,6 +25,16 @@ const token = configuredToken || randomBytes(32).toString("hex");
 const expected = Buffer.from(`Bearer ${token}`);
 const PORT = Number(process.env.BRIDGE_PORT || 8546);
 const KEYFILE = process.env.KEYFILE || "/home/boa/blindcross/.demo-wallet.key";
+// The demo flow only makes zero-value contract calls; a larger cap is an
+// explicit operator choice and stays bounded by the wallet balance check.
+let MAX_VALUE_WEI;
+try {
+  MAX_VALUE_WEI = process.env.BRIDGE_MAX_VALUE_WEI === undefined ? 0n : BigInt(process.env.BRIDGE_MAX_VALUE_WEI);
+  if (MAX_VALUE_WEI < 0n) throw new Error("negative cap");
+} catch {
+  console.error("BRIDGE_MAX_VALUE_WEI must be a non-negative decimal integer");
+  process.exit(2);
+}
 
 // --- parse keyfile (token-based; JSON or "addr key" or labeled) ---
 const raw = readFileSync(KEYFILE, "utf8").trim();
@@ -125,12 +137,19 @@ const server = createServer(async (req, res) => {
         if (from.toLowerCase() !== demo.address.toLowerCase())
           return fail(4100, "bridge only serves the demo wallet");
         const value = tx.value !== undefined && tx.value !== null ? BigInt(tx.value) : 0n;
+        if (value < 0n || value > MAX_VALUE_WEI)
+          return fail(4100, `native value ${value} is outside the allowed range [0, ${MAX_VALUE_WEI}] (set BRIDGE_MAX_VALUE_WEI to raise it)`);
         const data = tx.data || "0x";
         const nonce = await provider.getTransactionCount(demo.address, "pending");
         let gasLimit;
         if (tx.gas ?? tx.gasLimit) gasLimit = BigInt(tx.gas ?? tx.gasLimit);
         else gasLimit = await provider.estimateGas({ from: demo.address, to: tx.to, data, value });
         const fee = await provider.getFeeData();
+        // Never sign more native value than the wallet holds after worst-case gas.
+        const worstCaseGas = gasLimit * (fee.maxFeePerGas ?? fee.gasPrice ?? 0n);
+        const balance = await provider.getBalance(demo.address);
+        if (value + worstCaseGas > balance)
+          return fail(4100, `value ${value} plus worst-case gas ${worstCaseGas} exceeds wallet balance ${balance}`);
         const base = { to: tx.to, data, value, nonce, gasLimit, chainId: 97 };
         const txReq = fee.maxFeePerGas && fee.maxPriorityFeePerGas
           ? { ...base, maxFeePerGas: fee.maxFeePerGas, maxPriorityFeePerGas: fee.maxPriorityFeePerGas }
