@@ -5,16 +5,26 @@
 // Wallet connect #9 lives here: injected EIP-1193 (MetaMask & friends).
 // Reown/WalletConnect deferred — needs a projectId (account), Fani's call.
 import { useEffect, useState } from "react";
-import { Badge, Btn } from "./ui";
+import { Btn } from "./ui";
 import { connectWallet, injected, subscribeWallet, type WalletState } from "../lib/wallet";
 import { getTheme, toggleTheme, type Theme } from "../lib/theme";
-import { CHAIN_ID } from "../lib/chain";
 import { fmtAddr } from "../lib/format";
+
+export function Brand() {
+  return (
+    <a href="#top" className="flex items-center gap-1.5 min-[960px]:gap-3">
+      <img src="/favicon.svg" width="24" height="24" alt="" className="shrink-0" />
+      <span className="font-bold tracking-tight">Blind<span className="text-accentText">Cross</span></span>
+    </a>
+  );
+}
 
 export function Navbar({
   wallet,
   onWallet,
+  sandbox,
 }: {
+  sandbox: () => void;
   wallet: WalletState | null;
   onWallet: (w: WalletState | null) => void;
 }) {
@@ -36,9 +46,9 @@ export function Navbar({
     if (!wallet) return;
     return subscribeWallet(
       (accounts) => {
-        if (accounts.length === 0) onWallet(null);
+        if (accounts[0]?.toLowerCase() !== wallet.address.toLowerCase()) onWallet(null);
       },
-      (chainId) => onWallet({ ...wallet, chainId }),
+      () => onWallet(null),
     );
   }, [wallet, onWallet]);
 
@@ -47,32 +57,20 @@ export function Navbar({
     setErr(null);
     try {
       onWallet(await connectWallet());
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+    } catch {
+      setErr(hasInjection ? "Connection failed. Check your wallet and retry." : "Install an injected wallet or try the sandbox.");
     } finally {
       setBusy(false);
     }
   }
 
-  const wrongChain = wallet !== null && wallet.chainId !== CHAIN_ID;
-
   return (
-    <nav className="sticky top-0 z-50 border-b border-ink-700 bg-ink-950/90 backdrop-blur">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-5">
-        <a href="#top" className="flex items-baseline gap-2">
-          <span className="text-sm font-bold tracking-[0.18em] text-paper">BLINDCROSS</span>
-          <span className="hidden text-[11px] text-muted sm:inline">sealed auction book</span>
-        </a>
-        <div className="flex items-center gap-3">
-          <a href="#how" className="hidden text-xs text-muted transition-colors hover:text-accentText sm:inline">
-            How it works
-          </a>
-          <a href="#demo" className="hidden text-xs text-muted transition-colors hover:text-accentText sm:inline">
-            Demo
-          </a>
-          <a href="#threat" className="hidden text-xs text-muted transition-colors hover:text-accentText sm:inline">
-            Threat model
-          </a>
+    <header className="border-b border-ink-700 bg-ink-900">
+      <div className="flex h-16 items-center justify-between gap-1 px-3 min-[960px]:pl-64 min-[960px]:pr-7">
+        <div className="mobile-only"><Brand /></div>
+        <span className="desktop-only text-xs text-muted">BSC Testnet · 97</span>
+        <div className="flex items-center gap-2 text-xs">
+          <button className="mobile-only py-3 font-semibold text-accentText" onClick={sandbox}>Sandbox</button>
           <button
             type="button"
             onClick={onToggleTheme}
@@ -94,19 +92,18 @@ export function Navbar({
           </button>
           {wallet ? (
             <div className="flex items-center gap-2">
-              {wrongChain && <Badge tone="sell">switch to chain {CHAIN_ID}</Badge>}
               {/* Wallet address chip: STATIC by hard rule — never animated
                   (DIRECTIVE #4 item 9: no motion on wallet addresses). */}
-              <span className="num rounded-sm border border-ink-600 px-2 py-1 text-xs text-accentText">
+              <span className="desktop-only num text-accentText">
                 {fmtAddr(wallet.address)}
               </span>
-              <Btn variant="ghost" onClick={() => onWallet(null)} className="px-2 py-1 text-xs">
+              <Btn variant="ghost" onClick={() => onWallet(null)} className="!px-2 !text-xs">
                 Disconnect
               </Btn>
             </div>
           ) : (
-            <Btn onClick={connect} disabled={busy} className="px-3 py-1.5 text-xs">
-              {busy ? "Connecting…" : hasInjection ? "Connect wallet" : "No wallet — try demo"}
+            <Btn onClick={connect} disabled={busy} className="!px-2 !text-xs">
+              {busy ? "Connecting…" : "Connect wallet"}
             </Btn>
           )}
         </div>
@@ -116,6 +113,6 @@ export function Navbar({
           {err}
         </p>
       )}
-    </nav>
+    </header>
   );
 }

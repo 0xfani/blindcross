@@ -23,7 +23,7 @@ function AddrRow({ label, addr }: { label: string; addr: string }) {
 export function Footer() {
   return (
     <footer className="border-t border-ink-700 bg-ink-900">
-      <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 py-12 sm:grid-cols-3">
+      <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 py-12 min-[960px]:grid-cols-3">
         <div>
           <p className="text-sm font-bold tracking-[0.18em] text-paper">BLINDCROSS</p>
           <p className="mt-2 max-w-xs text-xs leading-relaxed text-muted">
@@ -47,8 +47,7 @@ export function Footer() {
           </p>
           <p className="mt-3 leading-relaxed text-muted">
             Testnet demo — cUSDCMock is a confidential mock (6 decimals), no real value
-            moves. Measured gas: submitOrder 3.96–4.39M (n=12). Every tx hash and number
-            on this page comes from real testnet transactions.
+            moves. Historical submitOrder gas: 3.96–4.39M (n=12). Simulations are not live results.
           </p>
         </div>
       </div>

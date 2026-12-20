@@ -94,7 +94,7 @@ export function Section({
             </p>
           )}
           {title && (
-            <h2 className="text-2xl font-bold tracking-tight text-paper sm:text-3xl">{title}</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-paper min-[960px]:text-3xl">{title}</h2>
           )}
           {lead && <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">{lead}</p>}
         </header>

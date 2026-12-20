@@ -19,10 +19,8 @@ pragma solidity 0.8.27;
 //   executable buys  = tick >= clearingTick ; executable sells = tick <= clearingTick
 //   V(t)  = min(buyAbove(t), sellBelow(t)) ; clearingTick = argmax V(t), ties -> HIGHEST tick
 //           (VeilBid's top-down sweep precedent)
-//   The constrained side fills 100%; the oversubscribed side fills pro-rata at
-//   floor(size * bps / 10000). Uniform price = price(clearingTick) for everyone.
-//   Known limit: floor rounding can strand dust or cap the last claimant
-//   (min-cap keeps the protocol solvent; demo numbers are chosen floor-exact).
+//   Settle V / side demand in token units, rounding debits up and credits down.
+//   BPS are display-only. No claimant depends on earlier claims or other books.
 //
 // Deposit bounds guarantee euint64 never wraps:
 //   minPrice <= 1e12, priceStep <= 1e11, size <= 10_000
@@ -39,6 +37,7 @@ contract BlindCrossSession is ZamaBscConfig {
     uint8 public constant MAX_TICKS = 16;
     uint8 public constant MIN_TICKS = 8;
     uint256 public constant MAX_ORDERS = 50;
+    uint8 public constant MAX_CANCELS_PER_MAKER = 2;
     uint64 public constant MAX_SIZE_PER_ORDER = 10_000;
     uint64 public constant MAX_BUCKET = uint64(MAX_ORDERS) * MAX_SIZE_PER_ORDER; // 500_000 lots
     uint64 public constant ACME_UNITS = 1_000_000; // 1 lot = 1 ACME (6 decimals)
@@ -63,6 +62,7 @@ contract BlindCrossSession is ZamaBscConfig {
         euint64 size; // accepted lots (0 if rejected)
         euint64 deposit; // collateral actually locked (0 if rejected)
         bool claimed;
+        bool cancelled;
     }
 
     struct Session {
@@ -78,7 +78,10 @@ contract BlindCrossSession is ZamaBscConfig {
         euint64[MAX_TICKS] sellBuckets; // encrypted supply per tick
         Order[] orders;
         mapping(address => bool) hasOrdered;
-        uint32 claimedCount;
+        uint32 resolvedCount; // claimed or cancelled; order IDs remain stable
+        bool swept;
+        euint64 assetEscrow;
+        euint64 cashEscrow;
         // public clearing results (set once, KMS-verified at finalize)
         uint8 clearingTick;
         uint64 clearingPrice;
@@ -92,6 +95,7 @@ contract BlindCrossSession is ZamaBscConfig {
     // --------------------------------------------------------------- storage
 
     mapping(uint256 => Session) private _sessions;
+    mapping(uint256 sessionId => mapping(address maker => uint8)) public cancelCount;
     uint256 public sessionCount;
 
     // ---------------------------------------------------------------- errors
@@ -108,9 +112,11 @@ contract BlindCrossSession is ZamaBscConfig {
     error CorruptDecryption();
     error NotOrderMaker();
     error AlreadyClaimed();
+    error AlreadyCancelled();
     error OrderNotFound(uint256 orderId);
     error NotSessionCreator();
-    error SessionNotSettled(uint256 sessionId);
+    error CancelLimitReached();
+    error AlreadySwept();
 
     // ---------------------------------------------------------------- events
 
@@ -125,6 +131,7 @@ contract BlindCrossSession is ZamaBscConfig {
         uint40 windowEnds
     );
     event OrderSubmitted(uint256 indexed sessionId, uint256 indexed orderId, address indexed maker);
+    event OrderCancelled(uint256 indexed sessionId, uint256 indexed orderId, address indexed maker);
     event SessionClosed(uint256 indexed sessionId, uint256 orderCount);
     event ClearingFinalized(
         uint256 indexed sessionId,
@@ -229,6 +236,12 @@ contract BlindCrossSession is ZamaBscConfig {
         euint64 acceptedSize = FHE.select(funded, safeSize, FHE.asEuint64(0));
         euint64 acceptedDeposit = FHE.select(funded, encDeposit, FHE.asEuint64(0));
 
+        // Each transfer is all-or-zero. Even 50 maximum deposits total only 1.25e18.
+        s.assetEscrow = FHE.add(s.assetEscrow, actualAsset);
+        s.cashEscrow = FHE.add(s.cashEscrow, actualCash);
+        FHE.allowThis(s.assetEscrow);
+        FHE.allowThis(s.cashEscrow);
+
         // --- masked-add into per-tick buckets (VeilBid pattern) ---
         for (uint8 t = 0; t < s.numTicks; t++) {
             ebool atTick = FHE.eq(safeTick, FHE.asEuint8(t));
@@ -242,7 +255,10 @@ contract BlindCrossSession is ZamaBscConfig {
 
         // --- record order + ACL so the maker can decrypt their own order ---
         uint256 orderId = s.orders.length;
-        s.orders.push(Order({maker: msg.sender, isBuy: side, tick: safeTick, size: acceptedSize, deposit: acceptedDeposit, claimed: false}));
+        s.orders.push(Order({
+            maker: msg.sender, isBuy: side, tick: safeTick, size: acceptedSize,
+            deposit: acceptedDeposit, claimed: false, cancelled: false
+        }));
         s.hasOrdered[msg.sender] = true;
 
         FHE.allowThis(side);
@@ -258,6 +274,47 @@ contract BlindCrossSession is ZamaBscConfig {
         FHE.allow(acceptedDeposit, msg.sender);
 
         emit OrderSubmitted(sessionId, orderId, msg.sender);
+    }
+
+    /// @notice Withdraw an open order without revealing its side, tick or size.
+    function cancelOrder(uint256 sessionId, uint256 orderId) external {
+        Session storage s = _sessions[sessionId];
+        if (s.creator == address(0)) revert SessionNotFound(sessionId);
+        if (s.phase != Phase.Open) revert InvalidPhase(uint8(s.phase));
+        if (block.timestamp >= s.windowEnds) revert WindowEnded();
+        if (orderId >= s.orders.length) revert OrderNotFound(orderId);
+
+        Order storage o = s.orders[orderId];
+        if (o.maker != msg.sender) revert NotOrderMaker();
+        if (o.claimed) revert AlreadyClaimed();
+        if (o.cancelled) revert AlreadyCancelled();
+        if (cancelCount[sessionId][msg.sender] >= MAX_CANCELS_PER_MAKER) revert CancelLimitReached();
+        cancelCount[sessionId][msg.sender]++;
+
+        // Reverse only the accepted contribution, including silent-zero orders.
+        euint64 zero = FHE.asEuint64(0);
+        euint64 buySize = FHE.select(o.isBuy, o.size, zero);
+        euint64 sellSize = FHE.select(o.isBuy, zero, o.size);
+        for (uint8 t; t < s.numTicks; t++) {
+            ebool atTick = FHE.eq(o.tick, FHE.asEuint8(t));
+            s.buyBuckets[t] = FHE.sub(s.buyBuckets[t], FHE.select(atTick, buySize, zero));
+            s.sellBuckets[t] = FHE.sub(s.sellBuckets[t], FHE.select(atTick, sellSize, zero));
+            FHE.allowThis(s.buyBuckets[t]);
+            FHE.allowThis(s.sellBuckets[t]);
+        }
+
+        euint64 cashRefund = FHE.select(o.isBuy, o.deposit, zero);
+        euint64 assetRefund = FHE.select(o.isBuy, zero, o.deposit);
+        o.size = zero;
+        o.deposit = zero;
+        FHE.allowThis(zero);
+        FHE.allow(zero, o.maker);
+        o.cancelled = true;
+        s.resolvedCount++;
+        s.hasOrdered[msg.sender] = false;
+
+        _pay(s, o.maker, assetRefund, cashRefund);
+        emit OrderCancelled(sessionId, orderId, o.maker);
     }
 
     // ---------------------------------------------------------- closeSession
@@ -331,7 +388,7 @@ contract BlindCrossSession is ZamaBscConfig {
         s.clearedVolume = volume;
         s.buyDemand = B;
         s.sellDemand = S;
-        s.phase = Phase.Cleared;
+        s.phase = s.resolvedCount == s.orders.length ? Phase.Settled : Phase.Cleared;
 
         emit ClearingFinalized(sessionId, tStar, price, volume, bpsBuy, bpsSell, B, S);
     }
@@ -349,84 +406,76 @@ contract BlindCrossSession is ZamaBscConfig {
         Order storage o = s.orders[orderId];
         if (o.maker != msg.sender) revert NotOrderMaker();
         if (o.claimed) revert AlreadyClaimed();
+        if (o.cancelled) revert AlreadyCancelled();
         o.claimed = true; // checks-effects-interactions
 
         euint8 ct = FHE.asEuint8(s.clearingTick);
         ebool executable = FHE.select(o.isBuy, FHE.ge(o.tick, ct), FHE.le(o.tick, ct));
 
-        euint64 bps = FHE.select(o.isBuy, FHE.asEuint64(s.fillBpsBuy), FHE.asEuint64(s.fillBpsSell));
-        // Deterministic pro-rata fill: fill = floor(size * bps / 10000).
-        // computeClearing guarantees bps <= 10000, hence sum(fills) <= V <= pooled
-        // sell collateral. Integer-division dust (bounded by MAX_ORDERS +
-        // MAX_BUCKET/10^4 lots, only when the buy side is oversubscribed) is
-        // absorbed by the creator's dust buffer and reclaimed via sweepResidual().
-        // VeilBid sweepRoundingDust precedent: fills must NOT depend on claim
-        // order, so there is deliberately no running cap here.
-        euint64 fill = FHE.select(executable, FHE.div(FHE.mul(o.size, bps), BPS_DENOMINATOR), FHE.asEuint64(0));
+        euint64 size = FHE.select(executable, o.size, FHE.asEuint64(0));
+        uint64 v = s.clearedVolume;
+        // Select the debit before subtracting: the other side's units need not fit the deposit.
+        euint64 debit = FHE.select(
+            o.isBuy,
+            _share(size, s.clearingPrice, v, s.buyDemand, true),
+            _share(size, ACME_UNITS, v, s.sellDemand, true)
+        );
+        euint64 refund = FHE.sub(o.deposit, debit);
+        euint64 assetOut = FHE.select(o.isBuy, _share(size, ACME_UNITS, v, s.buyDemand, false), refund);
+        euint64 cashOut = FHE.select(o.isBuy, refund, _share(size, s.clearingPrice, v, s.sellDemand, false));
 
-        // Economics at the uniform clearing price (public at this point).
-        euint64 cost = FHE.mul(fill, s.clearingPrice); // buyer pays / seller receives
-        euint64 refund = FHE.select(FHE.ge(o.deposit, cost), FHE.sub(o.deposit, cost), FHE.asEuint64(0));
-        euint64 unsold = FHE.sub(o.size, fill);
-
-        // Branchless payout selection — identical call path for buyers and sellers.
-        euint64 acmeLots = FHE.select(o.isBuy, fill, unsold); // buyer: fill in; seller: unsold back
-        euint64 cashOut = FHE.select(o.isBuy, refund, cost); // buyer: refund; seller: proceeds
-        euint64 acmeUnits = FHE.mul(acmeLots, FHE.asEuint64(ACME_UNITS));
-
-        FHE.allowTransient(acmeUnits, s.asset);
-        FHE.allowTransient(cashOut, s.paymentToken);
-        IERC7984Token(s.asset).confidentialTransfer(o.maker, acmeUnits);
-        IERC7984Token(s.paymentToken).confidentialTransfer(o.maker, cashOut);
-
-        // Maker can decrypt what they received (own-order visibility).
-        FHE.allowThis(fill);
-        FHE.allowThis(cost);
+        FHE.allowThis(debit);
         FHE.allowThis(refund);
-        FHE.allowThis(unsold);
-        FHE.allowThis(acmeLots);
+        FHE.allowThis(assetOut);
         FHE.allowThis(cashOut);
-        FHE.allow(fill, msg.sender);
-        FHE.allow(cost, msg.sender);
+        FHE.allow(debit, msg.sender);
         FHE.allow(refund, msg.sender);
-        FHE.allow(unsold, msg.sender);
+        FHE.allow(assetOut, msg.sender);
         FHE.allow(cashOut, msg.sender);
 
+        s.resolvedCount++;
+        if (s.resolvedCount == s.orders.length) s.phase = Phase.Settled;
+        _pay(s, o.maker, assetOut, cashOut);
         emit OrderClaimed(sessionId, orderId);
+    }
 
-        s.claimedCount++;
-        if (s.claimedCount == s.orders.length) s.phase = Phase.Settled;
+    // Only public inputs control branches. V <= demand, so size * whole <= 2.5e16
+    // and the biased fractional numerator is below (10_000 + 1) * 500_000.
+    function _share(euint64 size, uint64 unit, uint64 volume, uint64 demand, bool roundUp)
+        private returns (euint64)
+    {
+        if (demand == 0 || volume == 0) return FHE.asEuint64(0);
+        uint256 product = uint256(unit) * volume;
+        euint64 base = FHE.mul(size, uint64(product / demand));
+        uint64 rem = uint64(product % demand);
+        if (rem == 0) return base;
+        euint64 numerator = FHE.mul(size, rem);
+        if (roundUp) numerator = FHE.add(numerator, demand - 1);
+        return FHE.add(base, FHE.div(numerator, demand));
+    }
+
+    function _pay(Session storage s, address recipient, euint64 assetOut, euint64 cashOut) private {
+        s.assetEscrow = FHE.sub(s.assetEscrow, assetOut);
+        s.cashEscrow = FHE.sub(s.cashEscrow, cashOut);
+        FHE.allowThis(s.assetEscrow);
+        FHE.allowThis(s.cashEscrow);
+        FHE.allowTransient(assetOut, s.asset);
+        FHE.allowTransient(cashOut, s.paymentToken);
+        IERC7984Token(s.asset).confidentialTransfer(recipient, assetOut);
+        IERC7984Token(s.paymentToken).confidentialTransfer(recipient, cashOut);
     }
 
     // ---------------------------------------------------------- sweepResidual
 
-    /// @notice Creator-only, after every order has been claimed (phase Settled).
-    ///         Reclaims the creator's dust buffer: residual ACME = buffer - dust
-    ///         and residual cash = dust * clearingPrice, where dust is the
-    ///         integer-division remainder of pro-rata fills (bounded by
-    ///         MAX_ORDERS + MAX_BUCKET/10^4 lots, only when the buy side is
-    ///         oversubscribed). VeilBid sweepRoundingDust precedent.
-    ///         Reverts while any other session is still live (DIRECTIVE #1:
-    ///         token balances are pooled across sessions).
+    /// @notice Creator-only, after every order has been claimed or cancelled (phase Settled).
+    ///         Transfers only this book's rounding residual, once, even when zero.
     function sweepResidual(uint256 sessionId) external {
         Session storage s = _sessions[sessionId];
         if (s.creator != msg.sender) revert NotSessionCreator();
         if (s.phase != Phase.Settled) revert InvalidPhase(uint8(s.phase));
-        // DIRECTIVE #1 guard: ERC-7984 balances are pooled across sessions, so
-        // a settled session's sweep must not touch deposits of live sessions.
-        for (uint256 i = 0; i <= sessionCount; i++) {
-            Session storage other = _sessions[i];
-            if (other.creator != address(0) && other.phase != Phase.Settled) {
-                revert SessionNotSettled(i);
-            }
-        }
-
-        euint64 acmeBalance = IERC7984Token(s.asset).confidentialBalanceOf(address(this));
-        euint64 cashBalance = IERC7984Token(s.paymentToken).confidentialBalanceOf(address(this));
-        FHE.allowTransient(acmeBalance, s.asset);
-        FHE.allowTransient(cashBalance, s.paymentToken);
-        IERC7984Token(s.asset).confidentialTransfer(msg.sender, acmeBalance);
-        IERC7984Token(s.paymentToken).confidentialTransfer(msg.sender, cashBalance);
+        if (s.swept) revert AlreadySwept();
+        s.swept = true;
+        _pay(s, msg.sender, s.assetEscrow, s.cashEscrow);
 
         emit ResidualSwept(sessionId);
     }
@@ -438,7 +487,7 @@ contract BlindCrossSession is ZamaBscConfig {
     ///         buckets and verify the contract's published result — no trust.
     /// @dev Ties in argmax V(t) resolve to the HIGHEST tick (VeilBid top-down
     ///      sweep precedent). Variant (a): the constrained side fills 100%,
-    ///      the oversubscribed side fills pro-rata (floor). Always feasible.
+    ///      the oversubscribed side fills pro-rata. Only display BPS are truncated here.
     ///      Clearing price = minPrice + tStar * priceStep (computed by caller).
     function computeClearing(
         uint8 numTicks,
@@ -526,6 +575,12 @@ contract BlindCrossSession is ZamaBscConfig {
         return out;
     }
 
+    function getDemand(uint256 sessionId) external view returns (uint64 buyDemand, uint64 sellDemand) {
+        Session storage s = _sessions[sessionId];
+        if (s.creator == address(0)) revert SessionNotFound(sessionId);
+        return (s.buyDemand, s.sellDemand);
+    }
+
     function getSessionInfo(uint256 sessionId)
         external
         view
@@ -569,12 +624,12 @@ contract BlindCrossSession is ZamaBscConfig {
     function getOrder(uint256 sessionId, uint256 orderId)
         external
         view
-        returns (address maker, euint8 tick, euint64 size, euint64 deposit, bool claimed)
+        returns (address maker, euint8 tick, euint64 size, euint64 deposit, bool claimed, bool cancelled)
     {
         Session storage s = _sessions[sessionId];
         if (orderId >= s.orders.length) revert OrderNotFound(orderId);
         Order storage o = s.orders[orderId];
-        return (o.maker, o.tick, o.size, o.deposit, o.claimed);
+        return (o.maker, o.tick, o.size, o.deposit, o.claimed, o.cancelled);
     }
 
     function getBuckets(uint256 sessionId) external view returns (euint64[] memory buy, euint64[] memory sell) {

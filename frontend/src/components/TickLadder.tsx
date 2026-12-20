@@ -23,7 +23,11 @@ export function TickLadder({
   clearTick,
   onReveal,
   revealing,
+  selectedTick, onTick, simulation,
 }: {
+  selectedTick?: number;
+  onTick?: (tick: number) => void;
+  simulation?: boolean;
   numTicks: number;
   minPrice: bigint;
   priceStep: bigint;
@@ -44,16 +48,16 @@ export function TickLadder({
 
   return (
     <div className="rounded-md border border-ink-700 bg-ink-900 p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex items-start justify-between gap-3">
         <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
           Order book · {numTicks} ticks · {numTicks * 2} buckets
         </p>
         {buckets === null ? (
-          <span className="flex items-center gap-1.5 text-[11px] text-muted">
+          <span className="flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-1 text-[11px] text-amber-900">
             <Lock size={11} /> sealed
           </span>
         ) : (
-          <span className="text-[11px] text-accentText">decrypted · aggregates only</span>
+          <span className="text-[11px] text-accentText">{simulation ? "Simulation only" : "Public aggregates"}</span>
         )}
       </div>
 
@@ -66,8 +70,11 @@ export function TickLadder({
           return (
             <div
               key={t}
-              className={`flex items-center gap-2 rounded-sm px-1 ${isClear ? "bg-accent/10" : ""}`}
+              className={`relative flex items-center gap-2 rounded-sm px-1 py-2 ${isClear ? "bg-accent/10" : ""}`}
             >
+              {onTick && <button aria-label={`Select tick ${t} at ${fmtPrice(price)}`} aria-pressed={selectedTick === t}
+                className="absolute inset-0 z-10 rounded-lg hover:bg-accent/10 aria-pressed:ring-1 aria-pressed:ring-accent"
+                onClick={() => onTick(t)} />}
               <span
                 className={`num w-16 text-right text-[11px] ${isClear ? "font-bold text-accentText" : "text-muted"}`}
               >

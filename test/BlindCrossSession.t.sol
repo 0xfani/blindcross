@@ -138,7 +138,7 @@ contract BlindCrossSessionTest is TestFhevm {
     }
 
     function _orderSize(uint256 sid, uint256 orderId) internal view returns (euint64) {
-        (, , euint64 size, , ) = session.getOrder(sid, orderId);
+        (, , euint64 size, , , ) = session.getOrder(sid, orderId);
         return size;
     }
 
@@ -274,6 +274,135 @@ contract BlindCrossSessionTest is TestFhevm {
         _approve(u51);
         vm.expectRevert(BlindCrossSession.OrderLimitReached.selector);
         this._attemptOrder(sid, u51, true, 0, 1);
+    }
+
+    // ---------------------------------------------------------- cancelOrder
+
+    function test_cancelOrder_refundsBothSidesAndSettlesEmptyBook() public {
+        uint256 sid = _open();
+        _fundBuyer(alice.addr, 20_000_000);
+        _fundSeller(dave.addr, 10);
+        _order(sid, alice.addr, true, 6, 10);
+        _order(sid, dave.addr, false, 2, 7);
+        assertEq(_bal(usdcAddr, alice.addr, alice.key), 4_000_000);
+        assertEq(_bal(acmeAddr, dave.addr, dave.key), 3_000_000);
+
+        vm.expectEmit(true, true, true, true, sessionAddr);
+        emit BlindCrossSession.OrderCancelled(sid, 0, alice.addr);
+        vm.prank(alice.addr);
+        session.cancelOrder(sid, 0);
+        vm.prank(dave.addr);
+        session.cancelOrder(sid, 1);
+        assertEq(_bal(usdcAddr, alice.addr, alice.key), 20_000_000);
+        assertEq(_bal(acmeAddr, alice.addr, alice.key), 0);
+        assertEq(_bal(acmeAddr, dave.addr, dave.key), 10_000_000);
+        assertEq(_bal(usdcAddr, dave.addr, dave.key), 0);
+        (, , euint64 size, euint64 deposit, bool claimed, bool cancelled) = session.getOrder(sid, 0);
+        assertTrue(cancelled);
+        assertFalse(claimed);
+        assertEq(decrypt(size, sessionAddr, alice.key), 0);
+        assertEq(decrypt(deposit, sessionAddr, alice.key), 0);
+        _close(sid);
+        _finalize(sid);
+        assertEq(_phase(sid), uint8(BlindCrossSession.Phase.Settled));
+    }
+
+    function test_cancelOrder_resubmitPreservesSharedBucketsAndSettlement() public {
+        uint256 sid = _open();
+        _fundBuyer(alice.addr, 16_000_000);
+        _fundBuyer(bob.addr, 16_000_000);
+        _fundSeller(dave.addr, 15);
+        _order(sid, bob.addr, true, 6, 10);
+        _order(sid, alice.addr, true, 6, 10);
+        _order(sid, dave.addr, false, 2, 15);
+        vm.prank(alice.addr);
+        session.cancelOrder(sid, 1);
+        _order(sid, alice.addr, true, 4, 5);
+        (, , , , , bool cancelled) = session.getOrder(sid, 3);
+        assertFalse(cancelled);
+        _close(sid);
+        (euint64[] memory buys, euint64[] memory sells) = session.getBuckets(sid);
+        for (uint8 t; t < TICKS; t++) {
+            assertEq(decryptPublic(buys[t]), t == 6 ? 10 : (t == 4 ? 5 : 0));
+            assertEq(decryptPublic(sells[t]), t == 2 ? 15 : 0);
+        }
+        _finalize(sid);
+        (uint8 tick, , , , uint64 volume) = _clearing(sid);
+        assertEq(tick, 4);
+        assertEq(volume, 15);
+        vm.expectRevert(BlindCrossSession.AlreadyCancelled.selector);
+        vm.prank(alice.addr);
+        session.claimOrder(sid, 1);
+        vm.prank(bob.addr);
+        session.claimOrder(sid, 0);
+        vm.prank(dave.addr);
+        session.claimOrder(sid, 2);
+        vm.prank(alice.addr);
+        session.claimOrder(sid, 3);
+        assertEq(_phase(sid), uint8(BlindCrossSession.Phase.Settled));
+    }
+
+    function test_cancelOrder_twoPerMakerPerSession() public {
+        uint256 sid = _open();
+        assertEq(session.MAX_CANCELS_PER_MAKER(), 2);
+        _fundBuyer(alice.addr, 2 * MIN_PRICE);
+        for (uint256 i; i < 2; i++) {
+            _order(sid, alice.addr, true, 0, 1);
+            vm.prank(alice.addr);
+            session.cancelOrder(sid, i);
+        }
+        _order(sid, alice.addr, true, 0, 1);
+        vm.expectRevert(BlindCrossSession.CancelLimitReached.selector);
+        vm.prank(alice.addr);
+        session.cancelOrder(sid, 2);
+        assertEq(_bal(usdcAddr, alice.addr, alice.key), MIN_PRICE);
+        _fundSeller(dave.addr, 1);
+        _order(sid, dave.addr, false, 0, 1);
+        vm.prank(dave.addr);
+        session.cancelOrder(sid, 3);
+        uint256 other = _open();
+        _order(other, alice.addr, true, 0, 1);
+        vm.prank(alice.addr);
+        session.cancelOrder(other, 0);
+        assertEq(session.cancelCount(sid, alice.addr), 2);
+        assertEq(session.cancelCount(sid, dave.addr), 1);
+        assertEq(session.cancelCount(other, alice.addr), 1);
+    }
+
+    function test_cancelOrder_rejectsMissingSessionAndOrder() public {
+        vm.expectRevert(abi.encodeWithSelector(BlindCrossSession.SessionNotFound.selector, 999));
+        session.cancelOrder(999, 0);
+        uint256 sid = _open();
+        vm.expectRevert(abi.encodeWithSelector(BlindCrossSession.OrderNotFound.selector, 0));
+        session.cancelOrder(sid, 0);
+    }
+
+    function test_cancelOrder_rejectsNonMakerAndDoubleCancel() public {
+        uint256 sid = _open();
+        _fundSeller(dave.addr, 10);
+        _order(sid, dave.addr, false, 2, 10);
+        vm.expectRevert(BlindCrossSession.NotOrderMaker.selector);
+        vm.prank(mallory.addr);
+        session.cancelOrder(sid, 0);
+        vm.prank(dave.addr);
+        session.cancelOrder(sid, 0);
+        vm.expectRevert(BlindCrossSession.AlreadyCancelled.selector);
+        vm.prank(dave.addr);
+        session.cancelOrder(sid, 0);
+    }
+
+    function test_cancelOrder_rejectsAtDeadlineAndAfterClose() public {
+        uint256 sid = _open();
+        _fundBuyer(alice.addr, 20_000_000);
+        _order(sid, alice.addr, true, 6, 10);
+        vm.warp(block.timestamp + 3600);
+        vm.expectRevert(BlindCrossSession.WindowEnded.selector);
+        vm.prank(alice.addr);
+        session.cancelOrder(sid, 0);
+        session.closeSession(sid);
+        vm.expectRevert(abi.encodeWithSelector(BlindCrossSession.InvalidPhase.selector, uint8(1)));
+        vm.prank(alice.addr);
+        session.cancelOrder(sid, 0);
     }
 
     // ------------------------------------------------- close & finalize
@@ -530,26 +659,102 @@ contract BlindCrossSessionTest is TestFhevm {
         assertEq(decrypt(_orderSize(sid, 0), sessionAddr, alice.key), 10);
     }
 
-    // --------------------------------------------- DIRECTIVE #1: sweep guard
+    // ----------------------------------------------------- escrow isolation
 
-    function test_sweepResidual_blockedWhileOtherSessionLive() public {
-        uint256 sidA = _open();
-        _fundBuyer(alice.addr, 20_000_000);
-        _fundSeller(dave.addr, 7);
-        _order(sidA, alice.addr, true, 5, 7);
-        _order(sidA, dave.addr, false, 2, 7);
-        _close(sidA);
-        _finalize(sidA);
-        vm.prank(alice.addr);
-        session.claimOrder(sidA, 0);
+    function _secondBook() internal returns (uint256 sid) {
+        vm.prank(mallory.addr);
+        sid = session.openSession(acmeAddr, usdcAddr, TICKS, MIN_PRICE, STEP, 60);
+        _fundBuyer(bob.addr, 2 * MIN_PRICE);
+        _fundSeller(carol.addr, 1);
+        _fundSeller(eve.addr, 2);
+        _order(sid, bob.addr, true, 0, 2);
+        _order(sid, eve.addr, false, 0, 2);
+        _order(sid, carol.addr, false, 0, 1);
+    }
+
+    function _settleSecondBook(uint256 sid, bool reverse) internal {
+        _close(sid);
+        _finalize(sid);
+        (uint64 buys, uint64 sells) = session.getDemand(sid);
+        assertEq(buys, 2);
+        assertEq(sells, 3);
+        vm.prank(bob.addr);
+        session.claimOrder(sid, 0);
+        vm.prank(reverse ? carol.addr : eve.addr);
+        session.claimOrder(sid, reverse ? 2 : 1);
+        vm.prank(reverse ? eve.addr : carol.addr);
+        session.claimOrder(sid, reverse ? 1 : 2);
+        assertEq(_bal(acmeAddr, bob.addr, bob.key), 2 * UNITS);
+        assertEq(_bal(usdcAddr, bob.addr, bob.key), 0);
+        assertEq(_bal(acmeAddr, eve.addr, eve.key), 666_666);
+        assertEq(_bal(usdcAddr, eve.addr, eve.key), 1_333_333);
+        assertEq(_bal(acmeAddr, carol.addr, carol.key), 333_333);
+        assertEq(_bal(usdcAddr, carol.addr, carol.key), 666_666);
+    }
+
+    function _sweepSecondBook(uint256 sid) internal {
+        vm.prank(mallory.addr);
+        session.sweepResidual(sid);
+        assertEq(_bal(acmeAddr, mallory.addr, mallory.key), 1);
+        assertEq(_bal(usdcAddr, mallory.addr, mallory.key), 1);
+        vm.expectRevert(BlindCrossSession.AlreadySwept.selector);
+        vm.prank(mallory.addr);
+        session.sweepResidual(sid);
+    }
+
+    function test_sweepResidual_otherCreatorActive() public {
+        uint256 a = _open();
+        Account memory buyer = makeAccount("secondBuyer");
+        _fundBuyer(alice.addr, 2 * MIN_PRICE);
+        _fundBuyer(buyer.addr, MIN_PRICE);
+        _fundSeller(dave.addr, 2);
+        _order(a, alice.addr, true, 0, 2);
+        _order(a, buyer.addr, true, 0, 1);
+        _order(a, dave.addr, false, 0, 2);
+        _close(a);
+        _finalize(a);
+        uint256 b = _secondBook();
         vm.prank(dave.addr);
-        session.claimOrder(sidA, 1);
-
-        uint256 sidB = _open(); // B still Open — A's sweep must not touch pooled balances
-
+        session.claimOrder(a, 2);
+        vm.prank(alice.addr);
+        session.claimOrder(a, 0);
+        vm.prank(buyer.addr);
+        session.claimOrder(a, 1);
+        assertEq(_bal(usdcAddr, dave.addr, dave.key), 2 * MIN_PRICE);
+        assertEq(_bal(acmeAddr, alice.addr, alice.key), 1_333_333);
+        assertEq(_bal(usdcAddr, alice.addr, alice.key), 666_666);
+        assertEq(_bal(acmeAddr, buyer.addr, buyer.key), 666_666);
+        assertEq(_bal(usdcAddr, buyer.addr, buyer.key), 333_333);
         vm.prank(creator.addr);
-        vm.expectRevert(abi.encodeWithSelector(BlindCrossSession.SessionNotSettled.selector, sidB));
-        session.sweepResidual(sidA);
+        session.sweepResidual(a);
+        assertEq(_bal(acmeAddr, creator.addr, creator.key), 1);
+        assertEq(_bal(usdcAddr, creator.addr, creator.key), 1);
+        _settleSecondBook(b, false);
+        _sweepSecondBook(b);
+    }
+
+    function test_sweepResidual_cancelledCannotTakeSettledResidual() public {
+        uint256 a = _open();
+        _fundBuyer(alice.addr, MIN_PRICE);
+        _fundSeller(dave.addr, 1);
+        _order(a, alice.addr, true, 0, 1);
+        _order(a, dave.addr, false, 0, 1);
+        vm.prank(alice.addr);
+        session.cancelOrder(a, 0);
+        vm.prank(dave.addr);
+        session.cancelOrder(a, 1);
+        uint256 b = _secondBook();
+        _close(a);
+        _finalize(a);
+        _settleSecondBook(b, true);
+        vm.prank(creator.addr);
+        session.sweepResidual(a);
+        assertEq(_bal(acmeAddr, creator.addr, creator.key), 0);
+        assertEq(_bal(usdcAddr, creator.addr, creator.key), 0);
+        vm.expectRevert(BlindCrossSession.AlreadySwept.selector);
+        vm.prank(creator.addr);
+        session.sweepResidual(a);
+        _sweepSecondBook(b);
     }
 
     function test_sweepResidual_allSessionsSettled_ok() public {
@@ -597,11 +802,30 @@ contract BlindCrossSessionTest is TestFhevm {
         assertEq(sid > 0, true);
     }
 
-    // ------------------------------------------------- dust buffer + sweep
+    // ------------------------------------------------ fractional settlement
 
-    function test_dustBuffer_absorbsAndSweepReclaims() public {
+    function test_claim_maxPriceAndSize_noIntermediateOverflow() public {
+        vm.prank(creator.addr);
+        uint256 sid = session.openSession(acmeAddr, usdcAddr, 16, 1e12, 1e11, 60);
+        uint64 price = 2_500_000_000_000;
+        _fundBuyer(alice.addr, 10_000 * price);
+        _fundSeller(dave.addr, 9_999);
+        _order(sid, alice.addr, true, 15, 10_000);
+        _order(sid, dave.addr, false, 15, 9_999);
+        _close(sid);
+        _finalize(sid);
+        vm.prank(dave.addr);
+        session.claimOrder(sid, 1);
+        vm.prank(alice.addr);
+        session.claimOrder(sid, 0);
+        assertEq(_bal(usdcAddr, dave.addr, dave.key), 9_999 * price);
+        assertEq(_bal(usdcAddr, alice.addr, alice.key), price);
+        assertEq(_bal(acmeAddr, alice.addr, alice.key), 9_999 * UNITS);
+    }
+
+    function test_sweepResidual_unattributedReserveExcluded() public {
         uint256 sid = _open();
-        acme.mint(sessionAddr, 5_000_000); // creator dust buffer: 5 lots
+        acme.mint(sessionAddr, 5_000_000); // not attributed to any session
         _fundBuyer(alice.addr, 10_500_000);
         _fundBuyer(bob.addr, 4_500_000);
         _fundSeller(dave.addr, 7);
@@ -614,7 +838,7 @@ contract BlindCrossSessionTest is TestFhevm {
         _finalize(sid);
 
         // B=10, S=12, V=10 at t*=5: bpsBuy=10000, bpsSell=8333
-        // dave fill=floor(7*8333/1e4)=5, eve fill=4 -> F_s=9, dust=1 lot
+        // Exact 10/12 settlement leaves one asset micro-unit, no cash.
         (uint8 t, uint64 price, uint64 bpsB, uint64 bpsS, uint64 vol) = _clearing(sid);
         assertEq(t, 5);
         assertEq(price, 1_500_000);
@@ -631,10 +855,10 @@ contract BlindCrossSessionTest is TestFhevm {
         vm.prank(eve.addr);
         session.claimOrder(sid, 3);
 
-        assertEq(_bal(acmeAddr, dave.addr, dave.key), 2_000_000); // 2 unsold lots
-        assertEq(_bal(usdcAddr, dave.addr, dave.key), 7_500_000); // 5 * 1.5e6
-        assertEq(_bal(acmeAddr, eve.addr, eve.key), 1_000_000); // 1 unsold lot
-        assertEq(_bal(usdcAddr, eve.addr, eve.key), 6_000_000); // 4 * 1.5e6
+        assertEq(_bal(acmeAddr, dave.addr, dave.key), 1_166_666);
+        assertEq(_bal(usdcAddr, dave.addr, dave.key), 8_750_000);
+        assertEq(_bal(acmeAddr, eve.addr, eve.key), 833_333);
+        assertEq(_bal(usdcAddr, eve.addr, eve.key), 6_250_000);
         assertEq(_bal(acmeAddr, alice.addr, alice.key), 7_000_000);
         assertEq(_bal(usdcAddr, alice.addr, alice.key), 0); // deposit exactly consumed
 
@@ -648,13 +872,13 @@ contract BlindCrossSessionTest is TestFhevm {
         acme.mint(creator.addr, 0);
         usdc.mint(creator.addr, 0);
 
-        // residual ACME = buffer - dust = 4 lots; residual cash = dust * price
+        // The extra five minted lots do not belong to this session.
         uint64 acmeBefore = _bal(acmeAddr, creator.addr, creator.key);
         uint64 cashBefore = _bal(usdcAddr, creator.addr, creator.key);
         vm.prank(creator.addr);
         session.sweepResidual(sid);
-        assertEq(_bal(acmeAddr, creator.addr, creator.key), acmeBefore + 4_000_000);
-        assertEq(_bal(usdcAddr, creator.addr, creator.key), cashBefore + 1_500_000);
+        assertEq(_bal(acmeAddr, creator.addr, creator.key), acmeBefore + 1);
+        assertEq(_bal(usdcAddr, creator.addr, creator.key), cashBefore);
     }
 
     // ------------------------------------------- computeClearing unit tests

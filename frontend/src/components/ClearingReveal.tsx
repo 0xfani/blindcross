@@ -112,10 +112,7 @@ export function ClearingReveal({
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-accent-dim">
             Clearing price
           </p>
-          {/* .clearing-price — Zama Yellow IS the clearing color: plain
-              yellow text on dark (13.6:1); yellow chip + dark ink on light
-              (12.0:1) because yellow text on cream fails AA (1.35:1). */}
-          <p className="num clearing-price mt-3 text-5xl font-bold tracking-tight sm:text-6xl">
+          <p className="num clearing-price mt-3 font-bold tracking-tight">
             {fmtPrice(BigInt(Math.round(cp * 1e6)))}
           </p>
           <p className="num mt-2 text-xs text-muted">

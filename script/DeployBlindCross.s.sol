@@ -15,16 +15,12 @@ contract DeployBlindCross is Script {
     address public constant CUSDC_MOCK = 0xbD875FBC6048461f703691793049Da082CeF9e78;
 
     function run() external {
+        require(block.chainid == 97, "BSC Testnet only");
         uint256 deployerKey = vm.envUint("PRIVATE_KEY");
         vm.startBroadcast(deployerKey);
 
         ConfidentialAssetToken acme = new ConfidentialAssetToken();
         BlindCrossSession session = new BlindCrossSession();
-
-        // Creator dust buffer: 128 ACME lots (1 lot = 1e6 units). Absorbs the
-        // integer-division dust of pro-rata fills (worst-case bound: one lot
-        // per order < MAX_ORDERS); reclaimed via sweepResidual() post-settlement.
-        acme.mint(address(session), 128_000_000);
 
         vm.stopBroadcast();
         console.log("ACME token:       ", address(acme));

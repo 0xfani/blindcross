@@ -1,4 +1,6 @@
 [profile.default]
+# Each top-level call models a separate transaction, including its FHE HCU budget.
+isolate = true
 src = "src"
 out = "out"
 libs = ["dependencies"]

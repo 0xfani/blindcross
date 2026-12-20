@@ -24,15 +24,17 @@ import { node } from "@zama-fhe/sdk/node";
 const RPC = process.env.RPC_URL || "https://data-seed-prebsc-1-s1.bnbchain.org:8545";
 const CUSDC_MOCK = "0xbD875FBC6048461f703691793049Da082CeF9e78";
 const USDC_MOCK = "0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc";
-const SESSION_ADDR = "0x13d43886bd06b54178945347e1f3292addb173cb";
-const ACME_ADDR = "0x9b328332f48d097d09009125648c470d515aad74";
+const deployment = JSON.parse(readFileSync(new URL("../deployments.json", import.meta.url), "utf8"));
+if (deployment.chainId !== 97) throw new Error("Only BSC testnet is supported");
+const SESSION_ADDR = deployment.contracts.blindCrossSession;
+const ACME_ADDR = deployment.contracts.confidentialAssetToken;
 const NUM_TICKS = 8;
 const MIN_PRICE = 1_000_000n; // 1.00 cUSDC per lot (6 decimals)
 const PRICE_STEP = 100_000n; // 0.10 per tick
 const WINDOW_MIN = 3; // minutes — orders must land inside the window
 const DEN = 10_000n;
 const KEYFILE = "/home/boa/blindcross/.demo-wallet.key";
-const TXFILE = "wallet-lifecycle-txs.json";
+const TXFILE = `wallet-lifecycle-txs-${SESSION_ADDR}.json`;
 const PHASE = (process.env.PHASE || "fund").toLowerCase();
 if (!["fund", "open", "life"].includes(PHASE)) throw new Error("PHASE must be fund|open|life");
 

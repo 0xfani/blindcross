@@ -5,11 +5,11 @@
 // CipherOdds pattern per BRIEF #15).
 import { useEffect, useState } from "react";
 import { ethers } from "ethers";
-import { sessionBySid } from "../lib/demo";
+import { demo, sessionBySid } from "../lib/demo";
 import { computeClearing } from "../lib/clearing";
 import { makeSdk, decryptBuckets, decryptedToArrays } from "../lib/fhe";
 import { readBucketHandles } from "../lib/reads";
-import { RPC, phaseName } from "../lib/chain";
+import { RPC, SESSION_ADDR, phaseName } from "../lib/chain";
 import { fmtUtc, fmtPrice } from "../lib/format";
 import { Badge } from "./ui";
 import { TickLadder, type TickBuckets } from "./TickLadder";
@@ -17,6 +17,7 @@ import { ClearingReveal, type RevealData } from "./ClearingReveal";
 import { TxList, ProofBundle, ViewToggle, type TxRow } from "./Receipts";
 
 const SIDS = [3, 4];
+const liveArchive = SESSION_ADDR.toLowerCase() === demo.contracts.session.toLowerCase();
 
 const LIFE_KEYS: [string, string][] = [
   ["openSession", "openSession"],
@@ -48,13 +49,13 @@ export function DemoSection() {
     setDecMs(null);
     setLoadErr(null);
     setHandles(null);
-    if (!sess) return;
+    if (!sess || !liveArchive) return;
     readBucketHandles(sess.sid)
       .then((h) => {
         if (live) setHandles(h);
       })
       .catch((e) => {
-        if (live) setLoadErr(e instanceof Error ? e.message : String(e));
+        if (live) setLoadErr("Archived handles unavailable. Check the testnet connection.");
       });
     return () => {
       live = false;
@@ -109,7 +110,7 @@ export function DemoSection() {
       setProof(dec.decryptionProof);
       setDecMs(ms);
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : String(e));
+      setLoadErr("Public decryption failed. Try again later.");
     } finally {
       setRevealing(false);
     }
@@ -140,7 +141,7 @@ export function DemoSection() {
       gasUsed: c.gasUsed,
       timestamp: c.timestamp,
       detail: (
-        <span className="num text-xs text-muted">fill settled for order #{c.orderIndex}</span>
+        <span className="num text-xs text-muted">claim confirmed for order #{c.orderIndex}</span>
       ),
     }));
 
@@ -160,13 +161,12 @@ export function DemoSection() {
         </p>
         <ViewToggle insider={insider} onChange={setInsider} />
       </div>
-      <h2 className="text-2xl font-bold tracking-tight text-paper sm:text-3xl">
+      <h2 className="text-2xl font-bold tracking-tight text-paper min-[960px]:text-3xl">
         Run a settled auction — with real testnet data.
       </h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
         Sessions #3 and #4 ran end-to-end on BSC testnet. Every hash below is real and
-        verifiable on the explorer. The book reveal is live: buckets are decrypted
-        through the public KMS path with a throwaway signer — no wallet, no funds.
+        verifiable on the explorer. {liveArchive ? "The public KMS reveal uses no funds or connected wallet." : "Archive only: the selected deployment differs from the original contract."}
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -175,6 +175,7 @@ export function DemoSection() {
             key={s}
             type="button"
             onClick={() => setSid(s)}
+            disabled={revealing}
             className={`rounded-sm border px-4 py-1.5 text-xs font-bold transition-colors ${
               sid === s
                 ? "border-accent bg-accent/10 text-accentText"
@@ -191,10 +192,10 @@ export function DemoSection() {
         </span>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.05fr_1fr]">
-        <div className="space-y-5">
-          <div>
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
+      <div className="mt-6 grid gap-4 min-[960px]:grid-cols-[1.05fr_1fr]">
+        <div className="min-w-0 space-y-5">
+          <div className="rounded-md border border-ink-700 bg-ink-900 p-5">
+            <p className="mb-4 min-h-6 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
               Order timeline — {insider ? "participant view" : "outsider view (explorer-level)"}
             </p>
             {/* key={sid}: switching sessions remounts the lists so the row
@@ -203,7 +204,7 @@ export function DemoSection() {
           </div>
           <div>
             <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
-              Fill claims
+              Settlement claims
             </p>
             <TxList key={sid} rows={claimRows} insider={insider} />
           </div>
@@ -215,12 +216,11 @@ export function DemoSection() {
           </div>
           <p className="text-[11px] leading-relaxed text-muted">
             Honest note: the E2E harness used throwaway test keys, so per-order amounts
-            appear in participant view. In production only each maker can decrypt their
-            own order (#7 selective disclosure).
+            appear in participant view from the published test fixture, not live wallet data.
           </p>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 self-start space-y-4 lg:sticky lg:top-4">
           <TickLadder
             numTicks={numTicks}
             minPrice={minPrice}
@@ -230,7 +230,7 @@ export function DemoSection() {
             clearTick={revealData ? revealData.tick : null}
             revealing={revealing}
           />
-          <ClearingReveal data={revealData} matched={matched} onReveal={reveal} revealing={revealing} />
+          {liveArchive && <ClearingReveal key={sid} data={revealData} matched={matched} onReveal={reveal} revealing={revealing} />}
           {loadErr && (
             <p className="rounded-sm border border-sell/40 bg-sell/10 px-3 py-2 text-xs text-sell">
               {loadErr}

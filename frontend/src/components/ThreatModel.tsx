@@ -67,7 +67,7 @@ const PATTERNS: Pattern[] = [
     label: "DOCUMENTED",
     what:
       "Navinder Singh Sarao (CFTC/DOJ): a layering program posted 4–6 jumbo sell orders one price level apart, modified 81,000× on Flash Crash day (6 May 2010) with only 81 lots filled; ~$6.4M profit in 12 days; >$38M sanctions.",
-    bc: "There is no visible depth to fake: per-order fields are sealed, the ladder shows aggregate ticks only, and orders lock collateral on submission — no cancel-race geometry.",
+    bc: "Order depth is sealed during the window. Each maker can cancel twice per session. Multiple wallets can still exhaust the 50 slots.",
   },
   {
     n: 6,
@@ -111,7 +111,7 @@ const PATTERNS: Pattern[] = [
     label: "GENERAL",
     what:
       "Bidders see (or coordinate on) others' bids and condition their own to win cheaply.",
-    bc: "Encrypted bids cannot reference each other: no read path exists before clearing, and buckets become publicly decryptable only at finalize.",
+    bc: "The on-chain book stays encrypted while open. Aggregate buckets become publicly decryptable at close.",
   },
 ];
 
@@ -133,8 +133,8 @@ const VERIFIED: { claim: string; where: string }[] = [
     where: "windowEnds = open + windowMinutes (:167); submitOrder guards phase and window (:185–186).",
   },
   {
-    claim: "Buckets public only at finalize",
-    where: "FHE.makePubliclyDecryptable runs on non-empty buckets during finalize (:276–277).",
+    claim: "Buckets public after close",
+    where: "closeSession calls FHE.makePubliclyDecryptable on non-empty buckets.",
   },
   {
     claim: "Aggregate depth only",
@@ -168,13 +168,13 @@ export function ThreatModel() {
     <section id="threat" aria-labelledby="threat-heading" className="mx-auto w-full max-w-6xl px-5 py-16">
       <motion.div {...(reduce ? {} : CELL(0))}>
         <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent-dim">Threat model</p>
-        <h2 id="threat-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h2 id="threat-heading" className="text-2xl font-semibold tracking-tight min-[960px]:text-3xl">
           Sealed bids change the attack surface
         </h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
-          BlindCross is a confidential call auction on BNB Smart Chain (testnet). Orders are encrypted end to
-          end; only the clearing result becomes public. Below: the attack patterns that matter for this design,
-          what the design mitigates, and — stated plainly — what it cannot.
+          OrderCancelled publicly identifies the maker, session and order ID. Transaction timing is visible,
+          but side, tick, size and deposit stay encrypted. After close, aggregate depth becomes public.
+          In thin markets, observers may infer details from those totals.
         </p>
       </motion.div>
 
@@ -186,7 +186,7 @@ export function ThreatModel() {
           >
             {g.name}
           </motion.h3>
-          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <div className="mt-3 grid gap-3 min-[960px]:grid-cols-2">
             {PATTERNS.filter((p) => p.group === g.key).map((p, i) => (
               <motion.div key={p.n} {...(reduce ? {} : CELL(i * 0.05))} className="rounded-md border border-ink-700 bg-ink-900 p-5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +224,7 @@ export function ThreatModel() {
             <motion.div
               key={v.claim}
               {...(reduce ? {} : CELL(i * 0.04))}
-              className={`grid gap-1 p-4 sm:grid-cols-[220px_1fr] sm:gap-4 ${i > 0 ? "border-t border-ink-700" : ""}`}
+              className={`grid gap-1 p-4 min-[960px]:grid-cols-[220px_1fr] min-[960px]:gap-4 ${i > 0 ? "border-t border-ink-700" : ""}`}
             >
               <p className="text-[13px] font-semibold">{v.claim}</p>
               <p className="font-mono text-[12px] leading-relaxed text-muted">{v.where}</p>
@@ -256,7 +256,7 @@ export function ThreatModel() {
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
           Sources (accessed 19 Dec 2026)
         </p>
-        <ol className="mt-2 grid gap-1 text-[12px] text-muted sm:grid-cols-2">
+        <ol className="mt-2 grid gap-1 text-[12px] text-muted min-[960px]:grid-cols-2">
           {SOURCES.map((s, i) => (
             <li key={s.url}>
               <span className="font-mono">[{i + 1}]</span>{" "}

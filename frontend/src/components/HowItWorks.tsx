@@ -29,16 +29,16 @@ export function HowItWorks() {
       <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent-dim">
         How it works
       </p>
-      <h2 className="text-2xl font-bold tracking-tight text-paper sm:text-3xl">
+      <h2 className="text-2xl font-bold tracking-tight text-paper min-[960px]:text-3xl">
         Sealed book, uniform price, permissionless lifecycle.
       </h2>
 
-      <div className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-6">
+      <div className="mt-10 grid grid-cols-1 gap-3 min-[960px]:grid-cols-6">
         {/* Big cell — the clearing mechanic + mini ladder (real data). */}
-        <motion.div {...(reduce ? {} : CELL(0))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-4 sm:row-span-2">
+        <motion.div {...(reduce ? {} : CELL(0))} className="panel min-[960px]:col-span-4 min-[960px]:row-span-2">
           <Badge tone="accent">Uniform-price clearing</Badge>
           <h3 className="mt-4 text-lg font-bold text-paper">
-            One price. Everyone filled at the same level.
+            One price for all executed lots.
           </h3>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
             Bids at or above the clearing tick and asks at or below it all execute at a
@@ -100,7 +100,7 @@ export function HowItWorks() {
         </motion.div>
 
         {/* Encrypted book */}
-        <motion.div {...(reduce ? {} : CELL(0.06))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-2">
+        <motion.div {...(reduce ? {} : CELL(0.06))} className="panel min-[960px]:col-span-2">
           <Badge>
             <Lock size={11} /> Encrypted book
           </Badge>
@@ -112,16 +112,15 @@ export function HowItWorks() {
         </motion.div>
 
         {/* Selective disclosure */}
-        <motion.div {...(reduce ? {} : CELL(0.12))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-2">
+        <motion.div {...(reduce ? {} : CELL(0.12))} className="panel min-[960px]:col-span-2">
           <Badge tone="buy">Selective disclosure</Badge>
           <p className="mt-4 text-sm leading-relaxed text-muted">
-            After clearing you decrypt your own order and fill. Outsiders see exactly
-            what the explorer shows: addresses, timing, transaction hashes — no amounts.
+            A claim does not prove a fill. The maker can privately verify execution using accepted size and the original order inputs.
           </p>
         </motion.div>
 
         {/* Permissionless lifecycle */}
-        <motion.div {...(reduce ? {} : CELL(0.18))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-3">
+        <motion.div {...(reduce ? {} : CELL(0.18))} className="panel min-[960px]:col-span-3">
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
             Permissionless lifecycle
           </p>
@@ -151,7 +150,7 @@ export function HowItWorks() {
         </motion.div>
 
         {/* What the chain sees */}
-        <motion.div {...(reduce ? {} : CELL(0.24))} className="rounded-md border border-ink-700 bg-ink-900 p-6 sm:col-span-3">
+        <motion.div {...(reduce ? {} : CELL(0.24))} className="panel min-[960px]:col-span-3">
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
             What the chain sees
           </p>
